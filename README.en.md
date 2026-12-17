@@ -209,6 +209,8 @@ Series projects can also extract private assets from accepted work. `fork` keeps
 
 ## Quick start
 
+Before setting up Codex and a model locally, you can [try the one-sentence to first-volume planning flow online](https://socialistic.ai/en/skill/ani-book-skill-f88e31?utm_source=github&utm_medium=readme&utm_campaign=20261213-chinese-novel-gen-skill-authors&utm_content=hyperlink) (or drop a reference text to test analysis). For full serial production and local `novelctl.py` validation, install in Codex below.
+
 ### 1. Install in Codex
 
 You need **Codex, Git, and Python 3.10+**. In PowerShell, run these commands where you want to keep the repository:
