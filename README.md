@@ -209,6 +209,8 @@ flowchart TD
 
 ## 快速开始
 
+暂未在本地配置 Codex 与模型时，可以先[在浏览器里试跑「一句话 → 开书 → 首卷规划」](https://socialistic.ai/zh/skill/ani-book-skill-f88e31?utm_source=github&utm_medium=readme&utm_campaign=20261213-chinese-novel-gen-skill-authors&utm_content=hyperlink)（也支持上传参考文本体验拆书）；需要完整工作区与 `novelctl.py` 校验时，再按下面步骤部署到本地 Codex。
+
 ### 1. 安装到 Codex
 
 需要 **Codex、Git、Python 3.10+**。下面以 PowerShell 为例，在准备存放项目的位置运行：
