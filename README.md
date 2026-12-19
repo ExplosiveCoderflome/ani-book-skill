@@ -10,7 +10,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[《书中末行》试读与检测截图](#小说实测) · [快速开始](#快速开始) · [完本路线](#从第一个想法到小说完本) · [拆书路线](#拆书如何进入创作) · [写法与去-ai-化](#写法与去-ai-化) · [更新记录](docs/releases/release-notes.md) · [English](README.en.md)
+[《书中末行》试读与检测截图](#小说实测) · [快速开始](#快速开始) · [兼容性与目录说明](docs/catalog.md) · [完本路线](#从第一个想法到小说完本) · [拆书路线](#拆书如何进入创作) · [写法与去-ai-化](#写法与去-ai-化) · [更新记录](docs/releases/release-notes.md) · [English](README.en.md)
 
 </div>
 

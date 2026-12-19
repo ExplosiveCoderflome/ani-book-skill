@@ -10,7 +10,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[Read the novel and see the detector result](#novel-sample) · [Quick start](#quick-start) · [Novel pathway](#from-first-idea-to-a-finished-novel) · [Analysis pathway](#from-reference-analysis-to-writing) · [Style and humanization](#style-and-humanization) · [Changelog](docs/releases/release-notes.md) · [中文](README.md)
+[Read the novel and see the detector result](#novel-sample) · [Quick start](#quick-start) · [Compatibility and catalog notes](docs/catalog.md) · [Novel pathway](#from-first-idea-to-a-finished-novel) · [Analysis pathway](#from-reference-analysis-to-writing) · [Style and humanization](#style-and-humanization) · [Changelog](docs/releases/release-notes.md) · [中文](README.md)
 
 </div>
 
