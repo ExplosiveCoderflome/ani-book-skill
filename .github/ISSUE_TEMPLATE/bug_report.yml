@@ -42,4 +42,4 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: 操作系统、Python 版本、Codex 版本（如适用）。
+      description: 操作系统、Python 版本、AI 客户端及版本（如适用）。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage Codex-native private cross-book assets and their derived graphs."""
+"""Manage private cross-book assets and their derived graphs."""
 
 from __future__ import annotations
 
@@ -24,7 +24,9 @@ import continuity_store
 
 SCHEMA_VERSION = 1
 NAMESPACES = {"reusable", "universe"}
-GOVERNANCE = {"author_approval", "codex_delegated"}
+# Legacy tool-specific grants remain readable but never imply portable consent.
+DELEGATED = "agent_delegated"
+GOVERNANCE = {"author_approval", DELEGATED, "codex_delegated"}
 LINK_MODES = {"fork", "sync"}
 LINK_STATUSES = {"active", "update_available", "conflict", "retired"}
 LIBRARY_MANIFEST = "library.yaml"
@@ -113,7 +115,6 @@ def init_library(library: Path) -> dict[str, Any]:
         "schema_version": SCHEMA_VERSION,
         "library_id": library.name,
         "visibility": "private",
-        "creative_engine": "codex",
         "universe_id": library.name,
         "universe_governance": "author_approval",
         "revision": 1,
@@ -160,7 +161,7 @@ def validate_asset(asset: Any, *, existing_ids: set[str] | None = None, publishe
     if asset.get("namespace") not in NAMESPACES:
         errors.append("asset namespace must be reusable or universe")
     if asset.get("governance") not in GOVERNANCE:
-        errors.append("asset governance must be author_approval or codex_delegated")
+        errors.append("asset governance must be author_approval or agent_delegated (legacy codex_delegated is readable)")
     if asset.get("visibility") != "private":
         errors.append("asset visibility must be private in the local library")
     valid_statuses = {"active", "retired"} if published else {"active"}
@@ -282,12 +283,17 @@ def publish_asset(library: Path, candidate: Path, author_approved: bool, source_
         errors.extend(canon_topology_errors(proposed))
     if errors:
         raise ValueError("invalid candidate: " + "; ".join(errors))
-    delegated = asset["governance"] == "codex_delegated" or (
-        asset["namespace"] == "universe" and manifest["universe_governance"] == "codex_delegated"
+    current = assets.get(asset["id"])
+    if current and current["namespace"] != asset["namespace"]:
+        raise ValueError("cannot change the namespace of a published asset")
+    # Only the library can grant or revoke publication. Imported snapshots may
+    # predate a revocation and a first-time candidate has no individual grant.
+    asset["governance"] = current["governance"] if current else "author_approval"
+    delegated = asset["governance"] == DELEGATED or (
+        asset["namespace"] == "universe" and manifest["universe_governance"] == DELEGATED
     )
     if not author_approved and not delegated:
-        raise ValueError("author-approved assets require --author-approved")
-    current = assets.get(asset["id"])
+        raise ValueError("publication requires --author-approved or a current asset or universe delegation")
     asset["version"] = (current.get("version", 0) if current else 0) + 1
     asset["content_sha256"] = asset_hash(asset)
     asset["updated_at"] = utc_now()
@@ -302,7 +308,7 @@ def set_delegation(library: Path, asset_id: str, enabled: bool) -> dict[str, Any
     asset = load_assets(library).get(asset_id)
     if asset is None:
         raise ValueError(f"asset not found: {asset_id}")
-    asset["governance"] = "codex_delegated" if enabled else "author_approval"
+    asset["governance"] = DELEGATED if enabled else "author_approval"
     asset["version"] += 1
     asset["content_sha256"] = asset_hash(asset)
     asset["updated_at"] = utc_now()
@@ -314,7 +320,7 @@ def set_delegation(library: Path, asset_id: str, enabled: bool) -> dict[str, Any
 
 def set_universe_delegation(library: Path, enabled: bool) -> dict[str, Any]:
     manifest = load_manifest(library)
-    manifest["universe_governance"] = "codex_delegated" if enabled else "author_approval"
+    manifest["universe_governance"] = DELEGATED if enabled else "author_approval"
     manifest["revision"] += 1
     save_manifest(library, manifest)
     return {"universe_id": manifest["universe_id"], "governance": manifest["universe_governance"], "revision": manifest["revision"]}
@@ -648,9 +654,9 @@ def resolve(library: Path, workspace: Path, asset_id: str, action: str, author_a
         candidate = read_yaml(local)
         if not isinstance(candidate, dict):
             raise ValueError("local imported asset must be a mapping")
-        if asset is not None and asset.get("governance") == "author_approval" and not author_approved:
-            raise ValueError("publishing to shared canon requires --author-approved or a Codex delegation")
-        result = publish_asset(library, local, author_approved=author_approved or bool(asset and asset.get("governance") == "codex_delegated"))
+        if asset is None or candidate.get("id") != asset_id:
+            raise ValueError("local snapshot must match an existing shared asset id")
+        result = publish_asset(library, local, author_approved=author_approved)
         published = load_assets(library)[asset_id]
         shutil.copy2(asset_path(library, asset_id), local)
         link.update({"mode": "sync", "library_version": published["version"], "library_hash": published["content_sha256"], "local_hash": sha256(local), "status": "active", "updated_at": utc_now()})
@@ -989,7 +995,7 @@ def context_candidates(library: Path, workspace: Path, asset_ids: list[str], dep
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Manage private Codex-native cross-book assets and derived graphs.")
+    parser = argparse.ArgumentParser(description="Manage private cross-book assets and derived graphs.")
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init", help="initialize a private asset library")
     init.add_argument("library", type=Path)
@@ -1000,11 +1006,11 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("candidate", type=Path)
     publish.add_argument("--author-approved", action="store_true")
     publish.add_argument("--source-workspace", type=Path, help="verify a staged post-commit candidate against this workspace")
-    delegate = commands.add_parser("delegate", help="delegate or revoke Codex publication for one asset")
+    delegate = commands.add_parser("delegate", help="grant or revoke cross-client publication for one asset")
     delegate.add_argument("library", type=Path)
     delegate.add_argument("asset_id")
     delegate.add_argument("--enabled", action="store_true")
-    universe_delegate = commands.add_parser("delegate-universe", help="delegate or revoke Codex canon publication for this universe")
+    universe_delegate = commands.add_parser("delegate-universe", help="grant or revoke cross-client canon publication for this universe")
     universe_delegate.add_argument("library", type=Path)
     universe_delegate.add_argument("--enabled", action="store_true")
     timeline_command = commands.add_parser("timeline", help="show the validated shared-universe canon timeline")

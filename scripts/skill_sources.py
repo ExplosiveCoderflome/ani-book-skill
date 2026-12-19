@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Validate and plan explicit GitHub sources for writing-related Skills.
 
-Network installation is intentionally delegated to the preinstalled
-skill-installer Skill. This script validates local configuration and candidate
-content, and renders a deterministic plan without network access.
+Use a local candidate supplied by the author or an explicitly requested
+download. This script only reads local data and never installs a Skill.
 """
 
 from __future__ import annotations

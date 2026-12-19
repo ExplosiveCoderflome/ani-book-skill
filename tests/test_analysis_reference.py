@@ -33,6 +33,16 @@ class AnalysisReferenceTests(unittest.TestCase):
         plan = self.novel / "chapters/chapter-001/plan.md"
         plan.parent.mkdir(parents=True, exist_ok=True)
         plan.write_text("# 本章计划\n先核对证据，再选择行动。", encoding="utf-8")
+        state = yaml.safe_load((self.novel / "novel-state.yaml").read_text(encoding="utf-8"))
+        for key in ("story_bible", "volume_01_skeleton"):
+            item = state["artifacts"][key]
+            path = self.novel / item["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("## 主线锚点\n查清真相并承担核验代价。", encoding="utf-8")
+            item.update(status="ready", approval="not_required", sha256=self.digest(path))
+        state["artifacts"]["chapter_001_plan"] = {"path": "chapters/chapter-001/plan.md", "volume": 1,
+                                                   "depends_on": ["volume_01_beat_sheet"]}
+        self.write(self.novel / "novel-state.yaml", state)
         self.selection = {"schema_version": 1, "chapter": 1, "max_chars": 2200, "items": [{"analysis_workspace": str(self.analysis), "pattern_id": "PATTERN-001", "registry_sha256": "", "use_for": "推动本章主角目标", "adaptation": "主角承担公开证据的风险", "avoid": ["源作场景组合"], "success_check": "选择是否产生新代价"}]}
         self.refresh_registry()
 
@@ -94,7 +104,7 @@ class AnalysisReferenceTests(unittest.TestCase):
     def test_changed_evidence_blocks_start_and_finish_before_state_write(self) -> None:
         state_path = self.novel / "novel-state.yaml"
         state = yaml.safe_load(state_path.read_text(encoding="utf-8"))
-        state["artifacts"]["chapter_001_plan"] = {"path": "chapters/chapter-001/plan.md", "status": "in_progress"}
+        state["artifacts"]["chapter_001_plan"] = {"path": "chapters/chapter-001/plan.md", "status": "in_progress", "volume": 1}
         self.write(state_path, state)
         before = state_path.read_bytes()
         self.note.write_text("# 用户修改了证据", encoding="utf-8")

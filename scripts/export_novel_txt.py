@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from manuscript_text import body_word_count
+
 
 CHAPTER_PATTERN = re.compile(r"^chapter-(\d+)$")
 INVALID_FILENAME = re.compile(r'[<>:"/\\|?*]')
@@ -32,14 +34,21 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def read_book_title(workspace: Path) -> str:
+def book_metadata(workspace: Path) -> tuple[str, str]:
     state_file = workspace / "novel-state.yaml"
-    if state_file.exists():
-        text = state_file.read_text(encoding="utf-8")
-        match = re.search(r'^\s*title:\s*["\']?(.+?)["\']?\s*$', text, re.MULTILINE)
-        if match:
-            return match.group(1).strip().strip('"\'')
-    return workspace.name
+    if not state_file.is_file():
+        return workspace.name, "zh"
+    state = yaml.safe_load(state_file.read_text(encoding="utf-8")) or {}
+    novel = state.get("novel", {})
+    language = novel.get("language", "zh")
+    if language not in ("zh", "en"):
+        raise ValueError("novel.language must be zh or en")
+    title = novel.get("title") or state.get("title") or workspace.name
+    return str(title), language
+
+
+def read_book_title(workspace: Path) -> str:
+    return book_metadata(workspace)[0]
 
 
 def safe_filename(value: str) -> str:
@@ -93,15 +102,17 @@ def stable_export_projection(workspace: Path) -> tuple[set[int], set[str]]:
     return stable_chapters, ready_paths
 
 
-def chapter_content(chapter_number: int, draft_file: Path) -> tuple[str, str]:
+def chapter_content(chapter_number: int, draft_file: Path, language: str = "zh") -> tuple[str, str]:
     content = draft_file.read_text(encoding="utf-8-sig").replace("\r\n", "\n").strip()
     heading_match = re.match(r"^#\s+(.+?)\s*\n+", content)
     if heading_match:
         return heading_match.group(1).strip(), content[heading_match.end() :].strip()
-    return f"第{chapter_number}章", content
+    return (f"Chapter {chapter_number}" if language == "en" else f"第{chapter_number}章"), content
 
 
-def collect_chapters(args: argparse.Namespace) -> tuple[list[tuple[int, Path, str, str]], list[str]]:
+def collect_chapters(args: argparse.Namespace, language: str | None = None) -> tuple[list[tuple[int, Path, str, str]], list[str]]:
+    if language is None:
+        _, language = book_metadata(args.workspace)
     chapters_root = args.workspace / "chapters"
     if not chapters_root.is_dir():
         raise ValueError(f"未找到章节目录：{chapters_root}")
@@ -130,7 +141,7 @@ def collect_chapters(args: argparse.Namespace) -> tuple[list[tuple[int, Path, st
         if args.end is not None and number > args.end:
             continue
         if stable_chapters is not None and number not in stable_chapters:
-            skipped.append(f"第{number:03d}章：连续性尚未稳定提交")
+            skipped.append(f"Chapter {number}: continuity not committed or review not current" if language == "en" else f"第{number:03d}章：连续性尚未稳定提交")
             continue
         if ready_paths is not None and args.source == "auto":
             draft_file = next((args.workspace / path for path in sorted(ready_paths)
@@ -138,23 +149,25 @@ def collect_chapters(args: argparse.Namespace) -> tuple[list[tuple[int, Path, st
         else:
             draft_file = choose_draft(chapter_dir, args.source)
         if draft_file is None:
-            skipped.append(f"第{number:03d}章：缺少所选正文来源")
+            skipped.append(f"Chapter {number}: selected source unavailable" if language == "en" else f"第{number:03d}章：缺少所选正文来源")
             continue
         relative_draft = draft_file.relative_to(args.workspace).as_posix()
         if ready_paths is not None and relative_draft not in ready_paths:
-            skipped.append(f"第{number:03d}章：正文状态不是 ready")
+            skipped.append(f"Chapter {number}: prose not ready" if language == "en" else f"第{number:03d}章：正文状态不是 ready")
             continue
-        heading, body = chapter_content(number, draft_file)
+        heading, body = chapter_content(number, draft_file, language)
         if not body:
-            skipped.append(f"第{number:03d}章：正文为空")
+            skipped.append(f"Chapter {number}: empty prose" if language == "en" else f"第{number:03d}章：正文为空")
             continue
         collected.append((number, draft_file, heading, body))
     return sorted(collected, key=lambda item: item[0]), skipped
 
 
-def default_output(workspace: Path, title: str, chapters: list[tuple[int, Path, str, str]]) -> Path:
+def default_output(workspace: Path, title: str, chapters: list[tuple[int, Path, str, str]], language: str = "zh") -> Path:
     first = chapters[0][0]
     last = chapters[-1][0]
+    if language == "en":
+        return workspace / "exports" / f"{safe_filename(title)}-chapters-{first:03d}-{last:03d}.txt"
     filename = f"{safe_filename(title)}-已生成章节-{first:03d}至{last:03d}.txt"
     return workspace / "exports" / filename
 
@@ -165,21 +178,23 @@ def run() -> int:
     if not workspace.is_dir():
         raise ValueError(f"未找到小说工作区：{workspace}")
     args.workspace = workspace
-    chapters, skipped = collect_chapters(args)
+    title, language = book_metadata(workspace)
+    english = language == "en"
+    chapters, skipped = collect_chapters(args, language)
     if not chapters:
-        raise ValueError("没有可导出的章节正文")
+        raise ValueError("No chapters to export" if english else "没有可导出的章节正文")
 
-    title = read_book_title(workspace)
-    output = args.output.expanduser().resolve() if args.output else default_output(workspace, title, chapters)
-    chapter_lines = [f"第{number:03d}章：{draft_file.name}" for number, draft_file, _, _ in chapters]
+    output = args.output.expanduser().resolve() if args.output else default_output(workspace, title, chapters, language)
+    chapter_lines = [f"Chapter {number}: {draft_file.name}" if english else f"第{number:03d}章：{draft_file.name}"
+                     for number, draft_file, _, _ in chapters]
 
     if args.dry_run:
-        print("将导出：")
+        print("Will export:" if english else "将导出：")
         print("\n".join(chapter_lines))
         if skipped:
-            print("跳过：")
+            print("Skipped:" if english else "跳过：")
             print("\n".join(skipped))
-        print(f"输出路径：{output}")
+        print(f"Output: {output}" if english else f"输出路径：{output}")
         return 0
 
     parts = [title]
@@ -188,13 +203,17 @@ def run() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n\n".join(parts).strip() + "\n", encoding="utf-8-sig")
 
-    total_characters = sum(len(body) for _, _, _, body in chapters)
-    print(f"已导出 {len(chapters)} 章，正文 {total_characters} 字符。")
-    print(f"输出文件：{output}")
-    print("来源：")
+    if english:
+        words = sum(body_word_count(body) for _, _, _, body in chapters)
+        print(f"Exported {len(chapters)} chapter(s), {words} words.")
+    else:
+        total_characters = sum(len(body) for _, _, _, body in chapters)
+        print(f"已导出 {len(chapters)} 章，正文 {total_characters} 字符。")
+    print(f"Output: {output}" if english else f"输出文件：{output}")
+    print("Sources:" if english else "来源：")
     print("\n".join(chapter_lines))
     if skipped:
-        print("跳过：")
+        print("Skipped:" if english else "跳过：")
         print("\n".join(skipped))
     return 0
 

@@ -28,6 +28,14 @@ class ContinuityStoreCliTests(unittest.TestCase):
             "schema_version: 2\ncontinuity:\n  baseline_chapter: chapter_001\n  last_committed_chapter: chapter_011\n  recovery_path: production/recovery.md\n  quality_debt_open_count: 0\n",
             encoding="utf-8",
         )
+        state = yaml.safe_load((self.workspace / "novel-state.yaml").read_text(encoding="utf-8"))
+        state["artifacts"] = {"chapter_012_plan": {"path": "chapters/chapter-012/plan.md", "volume": 1}}
+        for key, relative in (("story_bible", "story-bible.md"), ("volume_01_skeleton", "volumes/volume-01.md")):
+            path = self.workspace / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("## 主线锚点\n核验失踪案物证。", encoding="utf-8")
+            state["artifacts"][key] = {"path": relative, "status": "ready"}
+        (self.workspace / "novel-state.yaml").write_text(yaml.safe_dump(state, allow_unicode=True), encoding="utf-8")
         (self.workspace / "continuity/baseline.md").write_text(
             "# 连续性基线\n\n- 基线章节：`chapter-001`\n- 已确认：第十一章为最后验收章。\n",
             encoding="utf-8",
@@ -99,6 +107,30 @@ class ContinuityStoreCliTests(unittest.TestCase):
         self.run_cli("build-index", str(self.workspace))
         self.run_cli("checkpoint", str(self.workspace), "--chapter", "chapter-020", "--reason", "volume-end")
         self.assertTrue((self.workspace / "continuity/data/checkpoints/checkpoint-020.yaml").is_file())
+
+    def test_structured_history_filters_onset_updates_and_disclosure_with_or_without_index(self) -> None:
+        self.run_cli("migrate", str(self.workspace))
+        data = self.workspace / "continuity/data/facts.yaml"
+        facts = yaml.safe_load(data.read_text(encoding="utf-8"))
+        facts.append(dict(facts[0], id="FACT-002", introduced_in="chapter-001", updated_in="chapter-011"))
+        data.write_text(yaml.safe_dump(facts, allow_unicode=True), encoding="utf-8")
+        self.run_cli("build-index", str(self.workspace))
+        (self.workspace / "continuity/disclosures.yaml").write_text("FACT-001: {reader: 11}\n", encoding="utf-8")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import continuity_store
+        self.assertFalse(continuity_store.knowledge(self.workspace, 11, "reader", "before")["facts"])
+        after = continuity_store.knowledge(self.workspace, 11, "reader", "after")["facts"]
+        self.assertEqual(["FACT-001"], [x["id"] for x in after])
+        for indexed in (True, False):
+            if not indexed:
+                (self.workspace / "continuity/index.sqlite3").unlink()
+            result = continuity_store.assemble_context(self.workspace, 11, set(), 9000)
+            self.assertNotIn("FACT-001", result)
+            self.assertNotIn("FACT-002", result)
+            self.assertNotIn("第十一章推进", result)
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                continuity_store.assemble_context(self.workspace, 11, set(), 9000, ["FACT-002"])
+            self.assertIn("FACT-001", continuity_store.assemble_context(self.workspace, 11, set(), 9000, after=True))
 
     def test_novel_context_keeps_plan_and_one_previous_tail_after_migration(self) -> None:
         (self.workspace / "novel-brief.md").write_text("# 简报\n调查与解谜。", encoding="utf-8")

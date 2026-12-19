@@ -12,6 +12,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import novelctl as ctl
+from manuscript_text import body_word_count
 
 
 class WorkflowIntegrityTests(unittest.TestCase):
@@ -147,6 +148,47 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.command("set-ending", "--chapter", "3")
         self.assertEqual("request_chapter_range", json.loads(self.command("next"))["type"])
 
+    def test_handoff_rejects_missing_or_modified_previous_accepted_files(self) -> None:
+        self.prepare_prose()
+        self.step("continuity_update", "delta.md")
+        self.step("chapter_plan", "plan.md", chapter=2)
+        args = ("context", "--chapter", "2", "--output", "next.md")
+        self.command(*args)
+        context = self.workspace / "next.md"
+        before = context.read_bytes()
+        for filename in ("draft-humanized.md", "review.md", "delta.md"):
+            path = self.workspace / "chapters/chapter-001" / filename
+            original = path.read_bytes()
+            for content in (None, b"unreviewed"):
+                if content is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(content)
+                with self.assertRaisesRegex(ValueError, "changed|missing"):
+                    self.command(*args)
+                self.assertEqual(before, context.read_bytes())
+            path.write_bytes(original)
+        context.write_bytes(b"author changes")
+        with self.assertRaisesRegex(ValueError, "preserve edits"):
+            self.command(*args)
+        self.assertEqual(b"author changes", context.read_bytes())
+
+    def test_previous_revision_requires_rebuilding_pending_context(self) -> None:
+        self.prepare_prose()
+        self.step("continuity_update", "delta.md")
+        self.step("chapter_plan", "plan.md", chapter=2)
+        self.step("context_package", "context.md", chapter=2)
+        self.command("approve", "--target", "chapter_001_humanized", "--overwrite")
+        self.step("humanization_revision", "draft-humanized.md", content="她留下了车票。")
+        self.step("chapter_review", "review.md", "accepted")
+        self.step("continuity_update", "delta.md", content="车票仍在。")
+        errors, _ = ctl.validation_report(self.workspace, ctl.read_state(self.workspace))
+        self.assertTrue(any("rebuild the context" in error for error in errors))
+        with self.assertRaisesRegex(ValueError, "rebuild the context"):
+            self.step("chapter_draft", "draft.md", chapter=2)
+        self.step("context_package", "context.md", chapter=2, content="她留下了车票。")
+        self.step("chapter_draft", "draft.md", chapter=2)
+
     def test_revised_historical_chapter_can_recommit_without_rewinding_progress(self) -> None:
         for chapter in (1, 2):
             self.prepare_prose(chapter=chapter)
@@ -171,6 +213,79 @@ class WorkflowIntegrityTests(unittest.TestCase):
         out = self.root / "export.txt"
         self.command("export", "--output", str(out))
         self.assertIn("新结局。", out.read_text(encoding="utf-8-sig"))
+
+    def test_english_book_tracks_words_review_and_both_exports(self) -> None:
+        self.workspace = self.root / "english"
+        title = "Mae's Ferry: Last Call"
+        self.command("init", "--title", title, "--language", "en", "--mode", "auto", "--idea", "明天的船票。")
+        self.command("set-opening-choices", "--channel", "Adult", "--publication-format", "Standalone",
+                     "--primary-reader-reward", "Mystery", "--delegated")
+        for key, item in ctl.initial_artifacts("auto").items():
+            args = ("--step", ctl.step_from_key(key), "--target", key, "--artifact", item["path"])
+            self.command("start-step", *args)
+            content = "Find Mae."
+            if key in {"story_bible", "volume_01_skeleton"}:
+                content = "## Mainline Anchors\nFind Mae.\n## Later\nSecret."
+            (self.workspace / item["path"]).write_text(content, encoding="utf-8")
+            self.command("finish-step", *args, "--measurement", "unavailable", "--reason", "runtime_usage_not_exposed")
+        self.command("set-ending", "--chapter", "1", "--min-body-words", "9")
+        with self.assertRaisesRegex(ValueError, "use --min-body-words"):
+            self.command("set-ending", "--chapter", "1", "--min-body-han", "5")
+        with self.assertRaisesRegex(ValueError, "positive"):
+            self.command("set-ending", "--chapter", "1", "--min-body-words", "0")
+        self.step("chapter_plan", "plan.md", content="Catch the ferry.")
+        context = self.command("context", "--chapter", "1")
+        self.assertIn("## Mainline Anchors", context)
+        self.assertNotIn("Secret.", context)
+        self.step("context_package", "context.md", content=context)
+        self.step("chapter_draft", "draft.md", content="A much longer draft that must never count towards the minimum.")
+        prose = "“I can’t swim,” Mae said. “Take my ticket.”"
+        self.step("humanization_revision", "draft-humanized.md", content=prose)
+        self.step("chapter_review", "review.md", "accepted", content="The ticket changes hands.")
+        self.assertEqual(0, json.loads(self.command("status", "--measure-length"))["length"]["body_words"])
+        self.step("continuity_update", "delta.md", content="Mae gives up her ticket.")
+        status = json.loads(self.command("status", "--measure-length"))
+        self.assertEqual("en", status["language"])
+        self.assertEqual({"1": 8}, status["length"]["chapter_body_words"])
+        self.assertEqual(1, status["length"]["remaining_body_words"])
+        self.assertIn("Accepted words: 8", self.command("status", "--measure-length", "--format", "markdown"))
+        with self.assertRaisesRegex(ValueError, "8 words.*short by 1"):
+            self.command("finish-book", "--check")
+        self.command("set-ending", "--chapter", "1", "--min-body-words", "8")
+        check = json.loads(self.command("finish-book", "--check"))
+        self.assertEqual(8, check["body_words"])
+        (self.workspace / check["review"]).write_text(check["review_marker"] + "\nMae made her choice.", encoding="utf-8")
+        receipt = json.loads(self.command("finish-book", "--reviewed-version", check["version"]))
+        self.assertEqual(8, receipt["body_words"])
+        self.assertIn("-complete-", receipt["path"])
+        import zipfile
+        epub = json.loads(self.command("export-epub"))
+        self.assertEqual(check["version"], epub["version"])
+        with zipfile.ZipFile(epub["path"]) as archive:
+            self.assertIn("<dc:language>en</dc:language>", archive.read("EPUB/book.opf").decode())
+            self.assertIn(prose, archive.read("EPUB/chapter-001.xhtml").decode())
+        self.assertEqual("book_complete", json.loads(self.command("next"))["type"])
+        self.command("export")
+        partial = self.workspace / "exports/Mae's Ferry- Last Call-chapters-001-001.txt"
+        for path in (partial, self.workspace / receipt["path"]):
+            self.assertEqual(f"{title}\n\nChapter 1\n\n{prose}\n", path.read_text(encoding="utf-8-sig"))
+        self.command("set-ending", "--chapter", "1", "--min-body-words", "7")
+        with self.assertRaisesRegex(ValueError, "manuscript changed"):
+            self.command("finish-book", "--reviewed-version", check["version"])
+
+    def test_english_word_boundaries_and_legacy_defaults(self) -> None:
+        text = "# Title\n## Part One\nO’Neil can't re-enter—Zoë owes 1,500.50.\n<!-- hidden\nwords --> 中文。"
+        self.assertEqual(6, body_word_count(text))
+        self.assertEqual(3, body_word_count("Café cafe\u0301 state-of-the-art"))
+        self.assertEqual("zh", json.loads(self.command("status"))["language"])
+        with self.assertRaisesRegex(ValueError, "use --min-body-han"):
+            self.command("set-ending", "--chapter", "1", "--min-body-words", "200")
+        path = self.workspace / "novel-brief.md"
+        for line in ("# Brief — Pending confirmation", "> Status: Awaiting approval", "| Ending | Pending approval |"):
+            path.write_text(line, encoding="utf-8")
+            self.assertTrue(ctl.pending_confirmation(path))
+        path.write_text("The application was pending approval.", encoding="utf-8")
+        self.assertFalse(ctl.pending_confirmation(path))
 
     def test_hard_book_length_counts_only_accepted_body_and_survives_resume(self) -> None:
         self.command("set-ending", "--chapter", "2", "--min-body-han", "100000")

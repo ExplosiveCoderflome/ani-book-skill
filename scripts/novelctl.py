@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic controller for Codex-native novel workspaces."""
+"""Deterministic controller for local novel workspaces."""
 
 from __future__ import annotations
 
@@ -23,7 +23,9 @@ import asset_graph
 import analysis_reference
 import book_completion
 import continuity_store
+import manuscript_tools
 import token_usage
+from manuscript_text import length_metric
 
 
 SCHEMA_VERSION = 3
@@ -100,9 +102,16 @@ def read_state(workspace: Path) -> dict[str, Any]:
     ending = loaded.get("novel", {}).get("final_chapter")
     if ending is not None and (type(ending) is not int or ending < 1):
         raise ValueError("novel.final_chapter must be a positive integer")
-    minimum = loaded.get("novel", {}).get("minimum_body_han")
-    if minimum is not None and (type(minimum) is not int or minimum < 1):
-        raise ValueError("novel.minimum_body_han must be a positive integer")
+    novel = loaded.get("novel", {})
+    if novel.get("language", "zh") not in ("zh", "en"):
+        raise ValueError("novel.language must be zh or en")
+    metric, _, _ = length_metric(novel)
+    for key in ("minimum_body_han", "minimum_body_words"):
+        minimum = novel.get(key)
+        if minimum is not None and (type(minimum) is not int or minimum < 1):
+            raise ValueError(f"novel.{key} must be a positive integer")
+        if minimum is not None and key != f"minimum_{metric}":
+            raise ValueError(f"novel.{key} conflicts with the manuscript language")
     if loaded.get("novel", {}).get("completion") and not book_completion.current(workspace, loaded):
         loaded["novel"].pop("completion")
         if loaded["director"].get("status") == "completed":
@@ -176,6 +185,10 @@ def pending_confirmation(path: Path) -> bool:
         return False
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
+        if line.startswith(("#", "|")) or re.match(r"^>\s*status\b", line, re.I):
+            field = line.rstrip("|").split("|")[-1] if line.startswith("|") else line
+            if re.search(r"\b(?:pending confirmation|awaiting approval|pending approval|awaiting confirmation)\b", field, re.I):
+                return True
         if "待确认" in line and (line.startswith("#") or line.startswith("> 状态") or
                                   (line.startswith("|") and "待确认" in line.rstrip("|").split("|")[-1])):
             return True
@@ -461,6 +474,8 @@ def next_chapter_action(state: dict[str, Any]) -> dict[str, Any]:
     )
     for key, step in chain:
         if key not in artifacts:
+            if step == "chapter_draft" and f"manuscript_{number:03d}" in artifacts:
+                return make_next("adopt_draft", key, "用 start-step --from-import 取用本章作者稿，保留原稿并继续审校")
             return make_next("produce_artifact", key, f"第 {number} 章下一生产步骤：{step}")
     action = review_followup(artifacts, number)
     if action:
@@ -544,6 +559,16 @@ def command_init(args: argparse.Namespace) -> int:
                            "source_snapshot": analysis_snapshot(source_path, source_state)}
     if workspace.exists() and any(workspace.iterdir()):
         raise ValueError(f"workspace is not empty: {workspace}")
+    state = initial_state(args.title, args.mode, args.novel_mode, source_analysis, args.fanfic_mode)
+    state["novel"]["language"] = args.language
+    if args.idea is not None:
+        state["novel"]["idea"] = args.idea
+    initialize_workspace(workspace, state)
+    print(json.dumps({"created": str(workspace), "schema_version": SCHEMA_VERSION, "mode": args.mode, "language": args.language}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def initialize_workspace(workspace: Path, state: dict) -> None:
     workspace.mkdir(parents=True, exist_ok=True)
     ensure_workspace_directories(workspace)
     for name, headers in continuity_store.LEDGER_HEADERS.items():
@@ -552,11 +577,46 @@ def command_init(args: argparse.Namespace) -> int:
     for name in ("recovery.md", "quality-debt.md"):
         shutil.copy2(template / name, workspace / "production" / name)
     (workspace / "production" / "token-usage.jsonl").touch(exist_ok=True)
-    state = initial_state(args.title, args.mode, args.novel_mode, source_analysis, args.fanfic_mode)
-    if args.idea is not None:
-        state["novel"]["idea"] = args.idea
     atomic_write_state(workspace, state)
-    print(json.dumps({"created": str(workspace), "schema_version": SCHEMA_VERSION, "mode": args.mode}, ensure_ascii=False, indent=2))
+
+
+def command_import(args: argparse.Namespace) -> int:
+    workspace = args.workspace.resolve()
+    if args.workspace.is_symlink() or workspace.exists():
+        raise ValueError("import requires a new workspace path, use status to resume a completed import")
+    report, pieces = manuscript_tools.scan(args.source, args.title, args.language, args.split)
+    report["mode"] = args.mode
+    report["version"] = manuscript_tools.version(report)
+    if args.confirm is None:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    if args.confirm != report["version"]:
+        raise ValueError("manuscript or options changed, preview the import again")
+    state = initial_state(args.title, args.mode)
+    state["novel"].update(language=args.language, imported_chapters=len(report["chapters"]))
+    workspace.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=workspace.parent, prefix=".ani-import-") as stage:
+        root = Path(stage) / "workspace"
+        pieces["import_manifest"] = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        for key, content in pieces.items():
+            relative = "imports/" + key + (".json" if key == "import_manifest" else ".md")
+            atomic_write_text(root / relative, content)
+            state["artifacts"][key] = {
+                "path": relative, "status": "ready", "source": "user_edited", "protected": True,
+                "depends_on": [], "sha256": file_sha256(root / relative), "approval": "not_required",
+                "updated_at": now_utc(),
+            }
+        initialize_workspace(root, state)
+        root.rename(workspace)
+    print(json.dumps({"created": str(workspace), "chapters": len(report["chapters"]),
+                      "manifest": "imports/import_manifest.json", "next_action": state["next_action"]},
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+def command_edits(args: argparse.Namespace) -> int:
+    report = manuscript_tools.edits(args.original, args.proposal, args.accept, args.confirm, args.output)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -630,6 +690,11 @@ def validation_report(workspace: Path, state: dict[str, Any]) -> tuple[list[str]
         validate_fanfic_source(state)
     except (ValueError, OSError, yaml.YAMLError) as exc:
         errors.append(str(exc))
+    if (workspace / "continuity/disclosures.yaml").is_file():
+        try:
+            continuity_store.knowledge(workspace, 1, "author", "before")
+        except (ValueError, OSError, yaml.YAMLError) as exc:
+            errors.append(f"invalid disclosures: {exc}")
     if state.get("schema_version") not in SUPPORTED_READ_VERSIONS:
         errors.append("unsupported schema_version")
     if state.get("schema_version") == SCHEMA_VERSION:
@@ -684,6 +749,14 @@ def validation_report(workspace: Path, state: dict[str, Any]) -> tuple[list[str]
             errors.append(f"confirmation conflict: {key} is approved but its document still has pending choices")
         if state.get("schema_version") == 3 and approval not in APPROVALS:
             errors.append(f"artifact {key} has invalid approval: {approval}")
+    if state.get("schema_version") == SCHEMA_VERSION:
+        pending = (chapter_number(state.get("continuity", {}).get("last_committed_chapter")) or 0) + 1
+        context_key = f"{chapter_target(pending)}_context"
+        if pending > 1 and artifacts.get(context_key, {}).get("status") == "ready":
+            try:
+                check_handoff(workspace, state, chapter_target(pending), "chapter_draft", start=False)
+            except (ValueError, OSError) as exc:
+                errors.append(f"{context_key}: {exc}")
     if state.get("schema_version") == SCHEMA_VERSION and state.get("next_action") != decide_next(state):
         errors.append("persisted next_action drifted from deterministic next action")
     if state.get("schema_version") == 3:
@@ -740,6 +813,7 @@ def command_status(args: argparse.Namespace) -> int:
     result = {
         "title": state.get("novel", {}).get("title"),
         "idea": state.get("novel", {}).get("idea"),
+        "language": state.get("novel", {}).get("language", "zh"),
         "final_chapter": state.get("novel", {}).get("final_chapter"),
         "schema_version": state.get("schema_version"),
         "director": state.get("director"),
@@ -755,6 +829,23 @@ def command_status(args: argparse.Namespace) -> int:
         result["length"] = book_completion.length_progress(workspace, state)
     if args.format == "json":
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif result["language"] == "en":
+        print(f"# {result['title']}\n")
+        print("- Manuscript language: English")
+        if result["idea"]:
+            print(f"- Original premise: {result['idea']}")
+        if result["final_chapter"]:
+            print(f"- Planned ending: Chapter {result['final_chapter']}")
+        if args.measure_length:
+            print(f"- Accepted words: {result['length']['body_words']}")
+            if result["length"]["minimum_body_words"]:
+                print(f"- Words remaining: {result['length']['remaining_body_words']}")
+        print(f"- Schema: {result['schema_version']}")
+        print(f"- Status: {(result['director'] or {}).get('status', 'legacy')}")
+        print(f"- Last committed chapter: {(result['continuity'] or {}).get('last_committed_chapter') or 'none'}")
+        print(f"- Cross-book assets: {result['cross_book_assets'] or 'none'}")
+        print(f"- Protected artifacts: {len(protected)}")
+        print(f"- Next: {result['next_action']['type']} / {result['next_action']['target']}")
     else:
         print(f"# {result['title']}\n")
         if result["idea"]:
@@ -957,6 +1048,52 @@ def accepted_review_inputs(workspace: Path, state: dict[str, Any], target: str) 
     return recorded
 
 
+def accepted_chapter(workspace: Path, state: dict[str, Any], number: int) -> tuple[dict, dict, list]:
+    """Use the same accepted version for handoff, length measurement and delivery."""
+    target = chapter_target(number)
+    artifacts = state["artifacts"]
+    review, delta = target + "_review", target + "_delta"
+    ensure_dependencies_ready(artifacts, [review, delta], workspace)
+    if artifacts[review].get("review_decision") != "accepted":
+        raise ValueError(f"{target}: chapter review is not accepted")
+    snapshot = accepted_review_inputs(workspace, state, target)
+    prose = next(item for key, item in snapshot.items() if step_from_key(key) in {
+        "chapter_draft", "humanization_revision", "chapter_repair"})
+    return prose, snapshot, [artifacts[review]["sha256"], artifacts[delta]["sha256"]]
+
+
+def previous_chapter_input(workspace: Path, state: dict[str, Any], number: int) -> dict[str, str]:
+    """An old ledger with no review records can only provide an unverified tail."""
+    prior = chapter_target(number - 1)
+    artifacts = state.get("artifacts", {})
+    legacy = (state.get("schema_version") != SCHEMA_VERSION
+              or state.get("opening_choices", {}).get("status") == "legacy_migrated")
+    if legacy and not any(f"{prior}_{kind}" in artifacts for kind in ("review", "delta")):
+        for name in ("draft-humanized.md", "draft.md"):
+            relative = f"chapters/chapter-{number - 1:03d}/{name}"
+            path = workspace / relative
+            if path.is_file():
+                return {"path": relative, "sha256": file_sha256(path), "verification": "legacy_unverified"}
+        raise ValueError("required previous chapter prose is missing")
+    prose, _, (review_sha, delta_sha) = accepted_chapter(workspace, state, number - 1)
+    return {**prose, "review_sha256": review_sha, "delta_sha256": delta_sha}
+
+
+def check_handoff(workspace: Path, state: dict[str, Any], target: str, step: str, *, start: bool) -> None:
+    number = chapter_number(target)
+    last = chapter_number(state.get("continuity", {}).get("last_committed_chapter")) or 0
+    if not number or number <= 1 or number <= last or step == "chapter_plan":
+        return
+    context = state["artifacts"].get(artifact_key("context_package", target))
+    if context is None:
+        raise ValueError("chapter context is missing")
+    previous = previous_chapter_input(workspace, state, number)
+    if step == "context_package" and start:
+        context["previous_chapter"] = previous
+    elif context.get("previous_chapter") != previous:
+        raise ValueError("previous chapter changed or handoff missing; rebuild the context package")
+
+
 def stable_chapter_artifact(state: dict[str, Any], key: str) -> bool:
     match = re.match(r"^(chapter_(\d+))_", key)
     if not match:
@@ -1130,9 +1267,17 @@ def command_start_step(args: argparse.Namespace) -> int:
     if isinstance(existing, dict) and (existing.get("protected") or accepted_source) and not existing.get("overwrite_approved"):
         raise ValueError(f"artifact is protected; approve overwrite first: {key}")
     dependencies = dependency_list(args, key, artifacts)
+    imported = getattr(args, "from_import", False)
+    if imported:
+        if args.step != "chapter_draft" or existing:
+            raise ValueError("--from-import requires a new chapter_draft")
+        source_key = f"manuscript_{chapter_number(args.target):03d}"
+        dependencies.append(source_key)
     ensure_dependencies_ready(artifacts, dependencies, workspace)
     validate_confirmation_labels(workspace, artifacts, dependencies)
     relative = safe_relative_path(args.artifact)
+    if "import_manifest" in artifacts and (workspace / relative).resolve().is_relative_to((workspace / "imports").resolve()):
+        raise ValueError("preserve imported sources, use a separate working path")
     run_id = args.run_id or str(uuid.uuid4())
     entry = existing if isinstance(existing, dict) else {}
     if args.step == "chapter_review":
@@ -1165,6 +1310,32 @@ def command_start_step(args: argparse.Namespace) -> int:
     })
     entry.pop("overwrite_approved", None)
     artifacts[key] = entry
+    if args.step in CHAPTER_STEPS:
+        check_handoff(workspace, state, args.target, args.step, start=True)
+    if imported:
+        source = artifacts[source_key]
+        path = workspace / relative
+        if not path.resolve().is_relative_to(workspace) or path.is_symlink():
+            raise ValueError("imported draft must be a new local workspace file")
+        if any(other != key and artifact_location(workspace, item).resolve() == path.resolve()
+               for other, item in artifacts.items()):
+            raise ValueError("draft path belongs to an existing artifact")
+        data = artifact_location(workspace, source).read_bytes()
+        if hashlib.sha256(data).hexdigest() != source["sha256"]:
+            raise ValueError("imported source changed")
+        lines = data.decode("utf-8-sig").strip().splitlines()
+        if not lines or (len(lines) == 1 and manuscript_tools.HEADING.match(lines[0])):
+            raise ValueError("empty imported chapter, prepare a separate draft instead")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(data)
+        entry.update(status="ready", source="user_edited", protected=True, sha256=source["sha256"])
+        state["director"].update(status="running", current_step=None, current_target=None, stop_reason=None)
+        state["novel"]["current_stage"] = args.step
+        state["next_action"] = decide_next(state)
+        atomic_write_state(workspace, state)
+        print(json.dumps({"adopted": key, "source": source_key, "next_action": state["next_action"]}, ensure_ascii=False))
+        return 0
     state["director"].update({"status": "running", "run_id": run_id, "current_step": args.step, "current_target": args.target, "stop_reason": None})
     state["novel"]["current_stage"] = args.step
     state["next_action"] = decide_next(state)
@@ -1248,6 +1419,8 @@ def command_finish_step(args: argparse.Namespace) -> int:
         raise ValueError(f"step is not in progress: {key}")
     if args.step in CHAPTER_STEPS:
         validate_chapter_progress(state, args.target, args.step)
+        if args.status == "ready":
+            check_handoff(workspace, state, args.target, args.step, start=False)
     ensure_dependencies_ready(state["artifacts"], artifact.get("depends_on") or [], workspace)
     validate_confirmation_labels(workspace, state["artifacts"], artifact.get("depends_on") or [])
     relative = safe_relative_path(args.artifact)
@@ -1372,6 +1545,75 @@ def run_script(name: str, arguments: list[str]) -> int:
     return completed.returncode
 
 
+def chapter_volume_sources(plan: dict[str, Any]) -> tuple[str, str]:
+    """Resolve the current volume without guessing from a workspace's first volume."""
+    windows = list(dict.fromkeys(key for key in (plan.get("depends_on") or [])
+                                if re.fullmatch(r"volume_\d+_beat_sheet", key)))
+    volume = plan.get("volume")
+    if (volume is not None and (type(volume) is not int or volume < 1)) or any(int(key.split("_")[1]) < 1 for key in windows):
+        raise ValueError("chapter plan volume must be a positive integer")
+    if len(windows) > 1 or (windows and volume is not None and int(windows[0].split("_")[1]) != volume):
+        raise ValueError("chapter volume is ambiguous; reconcile its volume and beat-sheet dependency")
+    if not windows and volume is None:
+        raise ValueError("chapter volume is unknown; register its volume or beat-sheet dependency")
+    window = windows[0] if windows else f"volume_{volume:02d}_beat_sheet"
+    return window.replace("_beat_sheet", "_skeleton"), window
+
+
+def mainline_source(workspace: Path, artifacts: dict[str, Any], key: str) -> tuple[str, dict[str, Any]]:
+    """Select a declared short anchor, or preserve the full legacy source."""
+    artifact = artifacts.get(key)
+    if not isinstance(artifact, dict) or not artifact.get("path"):
+        raise ValueError(f"required mainline source is not registered: {key}")
+    path = artifact_location(workspace, artifact)
+    if not path.is_file():
+        raise ValueError(f"required mainline source is missing: {artifact['path']}")
+    if artifact.get("status") != "ready" or artifact.get("approval") == "required":
+        raise ValueError(f"required mainline source is not ready or approved: {key}")
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if artifact.get("sha256") and artifact["sha256"] != digest:
+        raise ValueError(f"required mainline source changed; reconcile first: {artifact['path']}")
+    lines = raw.decode("utf-8-sig").splitlines()
+    headings = []
+    fence = None
+    for index, line in enumerate(lines):
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if marker:
+            run, suffix = marker.groups()
+            if fence is None:
+                fence = (run[0], len(run))
+            elif run[0] == fence[0] and len(run) >= fence[1] and not suffix.strip():
+                fence = None
+            continue
+        if fence is None:
+            heading = re.fullmatch(r" {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*", line)
+            if heading:
+                headings.append((index, len(heading[1]), heading[2]))
+    anchors = [index for index, level, title in headings if level == 2 and title.casefold() in ("主线锚点", "mainline anchors")]
+    label = lines[anchors[0]].strip().rstrip("#").strip() if anchors else "full_document"
+    if len(anchors) > 1:
+        raise ValueError(f"duplicate {label} in required mainline source: {artifact['path']}")
+    start, end = 0, len(lines)
+    if anchors:
+        start = anchors[0]
+        end = next((index for index, level, _ in headings if index > start and level <= 2), end)
+        if not re.sub(r"<!--.*?-->", "", "\n".join(lines[start + 1:end]), flags=re.S).strip():
+            raise ValueError(f"empty {label} in required mainline source: {artifact['path']}")
+    content = "\n".join(lines[start:end]).strip()
+    if not content:
+        raise ValueError(f"required mainline source is empty: {artifact['path']}")
+    selected = {"artifact": key, "path": path.relative_to(workspace).as_posix(), "sha256": digest,
+                "selection": label, "start_line": start + 1, "end_line": end}
+    return content, selected
+
+
+def command_knowledge(args: argparse.Namespace) -> int:
+    report = continuity_store.knowledge(args.workspace.resolve(), args.chapter, args.view, args.phase)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def command_context(args: argparse.Namespace) -> int:
     workspace = args.workspace.resolve()
     state = read_state(workspace)
@@ -1384,16 +1626,23 @@ def command_context(args: argparse.Namespace) -> int:
     validate_chapter_progress(state, chapter_target(number), "context_package")
     structured = (workspace / "continuity/data").is_dir()
     sources: list[str] = []
-    selected_rows: dict[str, set[str]] = {}
-    parts = [f"# 第{number:03d}章上下文包"]
+    mainline_sources: list[dict[str, Any]] = []
+    after = args.phase == "after"
+    last = chapter_number(state.get("continuity", {}).get("last_committed_chapter")) or 0
+    if after and number > last:
+        raise ValueError("after requires a committed chapter")
+    historical = (number if after else number - 1) < last
+    english = state.get("novel", {}).get("language") == "en"
+    parts = [f"# Chapter {number} context" if english else f"# 第{number:03d}章上下文包"]
+
+    if after:
+        parts.append("Post-chapter review only." if english else "章末审读材料，仅用于核对。")
 
     def append_file(relative: str, tail: bool = False, required: bool = True) -> bool:
         path = workspace / relative
         if not path.is_file():
             return False
         content = path.read_text(encoding="utf-8").strip()
-        if relative in selected_rows:
-            content = "\n".join(line for line in content.splitlines() if line.strip() not in selected_rows[relative])
         if tail:
             content = content[-3500:]
         section = f"### `{relative}`\n{content}"
@@ -1402,7 +1651,8 @@ def command_context(args: argparse.Namespace) -> int:
                 raise ValueError(f"context budget cannot fit required source {relative}; increase --max-chars")
             return False
         parts.append(section)
-        sources.append(relative)
+        if relative not in sources:
+            sources.append(relative)
         return True
 
     # These sources have the same priority with Markdown and structured stores.
@@ -1410,21 +1660,25 @@ def command_context(args: argparse.Namespace) -> int:
     plan_path = safe_relative_path(plan.get("path", f"chapters/chapter-{number:03d}/plan.md"))
     if not append_file(plan_path):
         raise ValueError("required chapter plan is missing")
+    artifacts = state.get("artifacts", {})
+    skeleton, window = chapter_volume_sources(plan)
+    for key in ("story_bible", skeleton):
+        content, selected = mainline_source(workspace, artifacts, key)
+        relative = selected["path"]
+        section = (f"### `{relative}`\n"
+                   f"<!-- mainline-source: {selected['sha256']} | {selected['selection']} | "
+                   f"lines {selected['start_line']}-{selected['end_line']} -->\n{content}")
+        if len("\n\n".join(parts + [section])) + 1 > args.max_chars:
+            raise ValueError(f"context budget cannot fit required mainline source {relative}; increase --max-chars")
+        parts.append(section)
+        mainline_sources.append(selected)
+        if relative not in sources:
+            sources.append(relative)
     if number > 1:
-        previous = f"chapter_{number - 1:03d}"
-        candidates = []
-        for kind in ("repair", "humanized", "draft"):
-            artifact = state.get("artifacts", {}).get(f"{previous}_{kind}", {})
-            if artifact.get("status") == "ready" and artifact.get("path"):
-                candidates.append(safe_relative_path(artifact["path"]))
-        candidates += [f"chapters/chapter-{number - 1:03d}/draft-humanized.md",
-                       f"chapters/chapter-{number - 1:03d}/draft.md"]
-        found_tail = False
-        for relative in dict.fromkeys(candidates):
-            if append_file(relative, tail=True):
-                found_tail = True
-                break
-        if not found_tail:
+        previous = previous_chapter_input(workspace, state, number)
+        if previous.get("verification") == "legacy_unverified":
+            parts.append("旧书缺少验收记录，以下章尾须人工核对。")
+        if not append_file(safe_relative_path(previous["path"]), tail=True):
             raise ValueError("required previous chapter prose is missing")
     if not append_file("novel-brief.md"):
         raise ValueError("required novel-brief.md is missing")
@@ -1459,31 +1713,33 @@ def command_context(args: argparse.Namespace) -> int:
     remaining = args.max_chars - len("\n\n".join(parts)) - 3
     if remaining < 0:
         raise ValueError("context budget is too small for required sources and selected references")
+    omitted = []
     if structured:
         characters = {item.strip() for item in args.characters.split(",") if item.strip()}
-        parts.append(continuity_store.assemble_context(workspace, number, characters, remaining, args.require_id).strip())
+        parts.append(continuity_store.assemble_context(workspace, number, characters, remaining, args.require_id, after=after).strip())
         sources.append("continuity/data/*.yaml")
     else:
-        rows = continuity_store.required_markdown_rows(workspace, number, args.require_id)
-        for relative, row in rows:
+        required, extra = continuity_store.markdown_context_rows(
+            workspace, number, args.require_id, historical=historical, after=after)
+        for index, (relative, row) in enumerate(required + extra):
             section = f"`{relative}`\n{row}"
             if len(section) > remaining:
-                raise ValueError(f"context budget cannot fit required continuity row in {relative}; increase --max-chars")
+                if index < len(required):
+                    raise ValueError(f"context budget cannot fit required continuity row in {relative}; increase --max-chars")
+                if relative not in omitted:
+                    omitted.append(relative)
+                continue
             parts.append(section)
             remaining -= len(section) + 2
-            selected_rows.setdefault(relative, set()).add(row)
             if relative not in sources:
                 sources.append(relative)
-    optional = ["story-bible.md", "world-bible.md", "characters/character-roster.md"]
-    artifacts = state.get("artifacts", {})
-    plan = artifacts.get(f"chapter_{number:03d}_plan", {})
-    windows = [artifacts[key]["path"] for key in plan.get("depends_on", [])
-               if key in artifacts and step_from_key(key) == "beat_sheet" and artifacts[key].get("path")]
-    optional += windows or ["volumes/volume-01-beat-sheet.md"]
-    if not structured:
-        optional += ["continuity/fact-ledger.md", "continuity/payoff-ledger.md", "continuity/resource-ledger.md"]
-    omitted = []
+    # Current roster, world state and rolling beats cannot reconstruct historical state.
+    optional = [] if historical else ["world-bible.md", "characters/character-roster.md"]
+    if not historical and artifacts.get(window, {}).get("path"):
+        optional.append(safe_relative_path(artifacts[window]["path"]))
     for relative in optional:
+        if relative in sources:
+            continue
         if not append_file(relative, required=False):
             omitted.append(relative)
     rendered = "\n\n".join(parts).strip() + "\n"
@@ -1492,8 +1748,15 @@ def command_context(args: argparse.Namespace) -> int:
     if reference_context:
         rendered += "\n" + reference_context
     if args.output:
-        atomic_write_text(workspace / safe_relative_path(args.output), rendered)
-        print(json.dumps({"written": safe_relative_path(args.output), "sources": sources,
+        output = workspace / safe_relative_path(args.output)
+        registered = artifacts.get(f"chapter_{number:03d}_context", {})
+        if not output.exists() or output.read_bytes() != rendered.encode("utf-8"):
+            if output.exists() and (registered.get("path") != safe_relative_path(args.output)
+                                   or registered.get("status") != "in_progress" or registered.get("protected")
+                                   or file_sha256(output) != registered.get("sha256")):
+                raise ValueError("context output already exists; preserve edits or choose a new --output")
+            atomic_write_text(output, rendered)
+        print(json.dumps({"written": safe_relative_path(args.output), "sources": sources, "mainline_sources": mainline_sources,
                           "omitted_missing_or_over_budget": omitted}, ensure_ascii=False, indent=2))
     else:
         print(rendered, end="")
@@ -1509,6 +1772,15 @@ def command_usage(args: argparse.Namespace) -> int:
     if args.action == "summarize" and args.write:
         forwarded.append("--write")
     return run_script("token_usage.py", forwarded)
+
+
+def command_epub(args: argparse.Namespace) -> int:
+    import epub_export
+    workspace = args.workspace.resolve()
+    state = read_state(workspace)
+    require_v3(state)
+    print(json.dumps(epub_export.export(workspace, state, args.output), ensure_ascii=False, indent=2))
+    return 0
 
 
 def command_export(args: argparse.Namespace) -> int:
@@ -1536,13 +1808,21 @@ def command_set_ending(args: argparse.Namespace) -> int:
         if chapter and int(chapter[1]) > args.chapter and item.get("status") != "missing":
             raise ValueError(f"final chapter would exclude existing prose: {key}")
     novel = state["novel"]
-    minimum = args.min_body_han if args.min_body_han is not None else novel.get("minimum_body_han")
+    metric, _, _ = length_metric(novel)
+    minimum_key = f"minimum_{metric}"
+    option = "--min-" + metric.replace("_", "-")
+    if ((args.min_body_han is not None and metric != "body_han")
+            or (args.min_body_words is not None and metric != "body_words")):
+        raise ValueError(f"length unit conflicts with manuscript language; use {option}")
+    minimum = getattr(args, f"min_{metric}")
+    if minimum is None:
+        minimum = novel.get(minimum_key)
     if minimum is not None and minimum < 1:
-        raise ValueError("--min-body-han must be positive")
-    if novel.get("final_chapter") != args.chapter or novel.get("minimum_body_han") != minimum:
+        raise ValueError(f"{option} must be positive")
+    if novel.get("final_chapter") != args.chapter or novel.get(minimum_key) != minimum:
         novel["final_chapter"] = args.chapter
         if minimum is not None:
-            novel["minimum_body_han"] = minimum
+            novel[minimum_key] = minimum
         director = state["director"]
         if novel.pop("completion", None) and director["status"] == "completed":
             director["status"] = "idle"
@@ -1591,6 +1871,7 @@ def build_parser() -> argparse.ArgumentParser:
     init = commands.add_parser("init", help="create a schema-v3 novel workspace")
     add_workspace(init)
     init.add_argument("--title", required=True)
+    init.add_argument("--language", choices=("zh", "en"), default="zh", help="manuscript language (default: zh)")
     init.add_argument("--idea", help="preserve the author's original one-sentence idea")
     init.add_argument("--mode", choices=sorted(DIRECTOR_MODES), default="milestone_approval")
     init.add_argument("--novel-mode", choices=("original", "fanfic"), default="original")
@@ -1599,6 +1880,24 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--read-scope")
     init.add_argument("--branch-chapter")
     init.set_defaults(handler=command_init)
+
+    manuscript = commands.add_parser("import-manuscript", help="preview or stage an author's TXT/Markdown manuscript")
+    add_workspace(manuscript)
+    manuscript.add_argument("--source", required=True, type=Path)
+    manuscript.add_argument("--title", required=True)
+    manuscript.add_argument("--language", choices=("zh", "en"), default="zh")
+    manuscript.add_argument("--mode", choices=sorted(DIRECTOR_MODES), default="milestone_approval")
+    manuscript.add_argument("--split", choices=("headings", "files"), default="headings")
+    manuscript.add_argument("--confirm", help="commit exactly the previewed version to a new workspace")
+    manuscript.set_defaults(handler=command_import)
+
+    edits = commands.add_parser("edits", help="compare two drafts and optionally save selected changes separately")
+    edits.add_argument("original", type=Path)
+    edits.add_argument("proposal", type=Path)
+    edits.add_argument("--accept", help="comma-separated change IDs")
+    edits.add_argument("--confirm", help="version from the comparison")
+    edits.add_argument("--output", type=Path, help="new candidate file")
+    edits.set_defaults(handler=command_edits)
 
     migrate = commands.add_parser("migrate", help="back up and explicitly migrate a v1/v2 state")
     add_workspace(migrate)
@@ -1637,6 +1936,7 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--artifact", required=True)
     start.add_argument("--depends-on", action="append", default=[])
     start.add_argument("--volume", type=int, help="volume owning this chapter plan; required when ambiguous")
+    start.add_argument("--from-import", action="store_true", help="copy the protected source as a ready draft")
     start.add_argument("--run-id")
     start.add_argument("--range-start", type=int)
     start.add_argument("--range-end", type=int)
@@ -1670,9 +1970,17 @@ def build_parser() -> argparse.ArgumentParser:
     approve.add_argument("--range-end", type=int)
     approve.set_defaults(handler=command_approve)
 
+    knowledge = commands.add_parser("knowledge", help="query documented knowledge of the author, reader or a character")
+    add_workspace(knowledge)
+    knowledge.add_argument("--chapter", type=int, required=True)
+    knowledge.add_argument("--view", required=True, help="author, reader or a character ID")
+    knowledge.add_argument("--phase", choices=("before", "after"), default="before")
+    knowledge.set_defaults(handler=command_knowledge)
+
     context = commands.add_parser("context", help="assemble bounded chapter context")
     add_workspace(context)
     context.add_argument("--chapter", type=int, required=True)
+    context.add_argument("--phase", choices=("before", "after"), default="before")
     context.add_argument("--characters", default="")
     context.add_argument("--require-id", action="append", default=[], help="required local continuity ID, repeatable")
     context.add_argument("--max-chars", type=int, default=9000)
@@ -1693,6 +2001,11 @@ def build_parser() -> argparse.ArgumentParser:
     usage.add_argument("--write", action="store_true")
     usage.set_defaults(handler=command_usage)
 
+    epub = commands.add_parser("export-epub", help="export the entire verified finish-book version as EPUB")
+    add_workspace(epub)
+    epub.add_argument("--output", type=Path)
+    epub.set_defaults(handler=command_epub)
+
     export = commands.add_parser("export", help="export stable chapter prose")
     add_workspace(export)
     export.add_argument("--start", type=int)
@@ -1704,13 +2017,15 @@ def build_parser() -> argparse.ArgumentParser:
     ending = commands.add_parser("set-ending", help="declare or revise the planned final chapter")
     add_workspace(ending)
     ending.add_argument("--chapter", type=int, required=True)
-    ending.add_argument("--min-body-han", type=int, help="hard minimum of Han characters in the complete accepted prose")
+    length = ending.add_mutually_exclusive_group()
+    length.add_argument("--min-body-words", type=int, help="minimum accepted prose words in an English book")
+    length.add_argument("--min-body-han", type=int, help="hard minimum of Han characters in the complete accepted prose")
     ending.set_defaults(handler=command_set_ending)
     finish_book = commands.add_parser("finish-book", help="verify and deliver every chapter of a reviewed book")
     add_workspace(finish_book)
     operation = finish_book.add_mutually_exclusive_group(required=True)
     operation.add_argument("--check", action="store_true", help="check completeness and print the manuscript version")
-    operation.add_argument("--reviewed-version", help="deliver the exact manuscript reviewed by Codex and the author or delegate")
+    operation.add_argument("--reviewed-version", help="deliver the exact manuscript reviewed by the assistant and the author or delegate")
     finish_book.set_defaults(handler=command_finish_book)
     return parser
 

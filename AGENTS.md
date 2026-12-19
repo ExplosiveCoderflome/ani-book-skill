@@ -2,12 +2,10 @@
 
 ## Product Boundary
 
-- Keep this repository a Codex-native Skill project. Codex is the only creative generation and judgment engine; do not add model-provider SDKs, a web API, a database authority, or a custom agent runtime.
-- `apps/workspace-reader` is a retired, read-only Web prototype. Develop and validate the supported workflow through the Skill, Python commands and local Markdown/YAML workspaces.
-- This repository is driven by Codex itself, not by `AI-Novel-Writing-Assistant`; that project may be read only for ideas and is never a runtime, submodule, or production dependency.
-- Treat Skills as process contracts. Keep Python limited to deterministic state, validation, indexes, conflict detection, and export; provider/model metadata is diagnostics only when the Codex host exposes it.
-- Treat `SKILL.md`, `references/`, deterministic scripts, and local Markdown/YAML workspaces as the product surface.
-- Use `D:\code\AI-Novel-Writing-Assistant-v2` only as a read-only source of production ideas. Never create a runtime dependency on it.
+- Maintain one portable `produce-long-form-novel` Agent Skill. The active assistant handles creative work and judgment. Python handles deterministic workspace state, validation, indexes, conflict detection and export. No model SDK, API service, database authority, queue or custom agent runtime.
+- Keep `SKILL.md`, `references/`, `scripts/`, `assets/` and `requirements.txt` self-contained. Client UI metadata is optional. Provider and model names are usage diagnostics only.
+- Resolve bundled resources from the skill directory and private workspaces from the author's project directory. Writing must work without a source checkout, network, client-specific environment variables or installation tools.
+- `apps/workspace-reader` is a retired read-only prototype. `AI-Novel-Writing-Assistant-v2` may be consulted for ideas only. Never make either a runtime dependency.
 
 ## Data Safety
 
@@ -19,8 +17,6 @@
 
 - Use Python 3.10 or newer and UTF-8 explicitly.
 - Add or update tests for every deterministic workflow change.
-- Run `python -m compileall -q scripts`, `python -m unittest discover -s tests -v`, and the Skill quick validator (`python -X utf8 <skill-creator>/scripts/quick_validate.py .` on Windows) before completion.
-- For this checked-out project, treat the repository root as the editable Skill source. Resolve the local installed mirror from `$env:CODEX_HOME\skills\produce-long-form-novel`; when `CODEX_HOME` is unset, use `<UserProfile>\.codex\skills\produce-long-form-novel`. Do not hardcode a user-specific absolute path.
-- On the first Skill run in a task, compare the repository root with the resolved installed mirror using `python scripts/sync_skill_mirror.py check <repository-root> <installed-skill-directory>`. Report `missing` or `changed` results as an explicit maintenance finding before creative or stateful production.
-- After every functional edit to `SKILL.md`, `references/`, `scripts/`, `assets/`, `requirements.txt`, or `agents/`, run compile, tests, and the Skill quick validator; when all pass, automatically run `python scripts/sync_skill_mirror.py sync <repository-root> <installed-skill-directory>` and rerun `check`. This standing authorization applies without asking again.
-- Never sync failed or unvalidated functional changes. Synchronization is additive and must preserve mirror-only files.
+- Run `python -m compileall -q scripts` and `python -m unittest discover -s tests -v`. Validate the distributed directory and isolated two-installation workflow, including paths containing spaces and non-ASCII characters. When available, also run `python -X utf8 <skill-creator>/scripts/quick_validate.py .`.
+- Treat the checkout as the editable source. Use `python scripts/sync_skill_mirror.py check <source> <target>` for explicitly configured development mirrors. Only sync validated changes, preserve extra files, then check again. Keep installation and maintenance out of ordinary writing sessions.
+- For the existing Codex development setup only, retain the authorized local mirror at `$CODEX_HOME/skills/produce-long-form-novel` (fallback `~/.codex/skills/produce-long-form-novel`). When maintaining this checkout in that setup, check before editing and automatically synchronize functional edits after compile, tests and the Skill quick validator pass. Do not create or update other client installations implicitly.

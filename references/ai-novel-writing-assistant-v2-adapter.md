@@ -1,6 +1,6 @@
 # AI-Novel-Writing-Assistant-v2 适配边界
 
-仅在用户明确要求与 `D:\code\AI-Novel-Writing-Assistant-v2` 对齐、导入、导出或开发集成时读取本页。
+仅在用户明确要求与 `AI-Novel-Writing-Assistant-v2` 对齐、导入、导出或开发集成时读取本页。
 
 该项目也可作为本 Skill 的只读生产经验来源。蒸馏时只迁移稳定的领域方法、产物合同、验收边界和恢复原则；不要复制运行时实现或制造源码依赖。
 
@@ -30,7 +30,7 @@
 
 ## 必须保持的项目边界
 
-- 把本 Skill 当成 Codex 写作方法，不当成应用运行时。
+- 把本 Skill 当成助手写作方法，不当成应用运行时。
 - 新产品级 Prompt 继续通过 `server/src/prompting/`、Prompt Registry 和 runner 管理。
 - 手动、批量和自动导演正文生产继续汇入统一章节 Runtime。
 - Prompt 只声明上下文需求；Context Broker / Resolver 负责读取、预算和组装。
@@ -79,4 +79,4 @@
 
 ## 导出原则
 
-Markdown/YAML 是 Codex 工作区合同，不是项目数据库合同。需要导入项目时，先解析为项目当前共享类型，经过 schema 校验和用户确认，再交给现有 service/runtime。不要让 Skill 绕过项目的 Prompt Registry、StepModule、状态落库或恢复边界。
+Markdown/YAML 是助手工作区合同，不是项目数据库合同。需要导入项目时，先解析为项目当前共享类型，经过 schema 校验和用户确认，再交给现有 service/runtime。不要让 Skill 绕过项目的 Prompt Registry、StepModule、状态落库或恢复边界。

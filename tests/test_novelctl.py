@@ -73,6 +73,19 @@ class NovelCtlTests(unittest.TestCase):
                                                          "approval": "not_required", "depends_on": []}
         state["artifacts"]["chapter_001_review"]["review_inputs"] = control.review_snapshot(self.workspace, state, "chapter_001")
 
+    def attach_mainline_sources(self, state: dict, chapter: int = 1) -> None:
+        for key in ("story_bible", "volume_01_skeleton"):
+            item = state["artifacts"][key]
+            path = self.workspace / item["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("## 主线锚点\n查清物证来源。", encoding="utf-8")
+            item.update(status="ready", approval="not_required", sha256=self.digest(path))
+        state["artifacts"][f"chapter_{chapter:03d}_plan"] = {
+            "path": f"chapters/chapter-{chapter:03d}/plan.md", "volume": 1,
+            "depends_on": ["volume_01_beat_sheet"],
+        }
+        self.write_state(state)
+
     def test_init_status_next_and_validate(self) -> None:
         state = self.init_workspace(confirm_choices=False)
         self.assertEqual(3, state["schema_version"])
@@ -142,6 +155,7 @@ class NovelCtlTests(unittest.TestCase):
         plan.parent.mkdir(parents=True, exist_ok=True)
         plan.write_text("# 本章计划\n承接交接。", encoding="utf-8")
         (self.workspace / "novel-brief.md").write_text("# 同人简报\n方向已确认。", encoding="utf-8")
+        self.attach_mainline_sources(self.read_state())
         self.assertIn("fanfic-handoff.md", self.run_cli("context", str(self.workspace), "--chapter", "1").stdout)
 
     def test_fanfic_requires_handoff_before_novel_brief(self) -> None:
@@ -655,6 +669,7 @@ class NovelCtlTests(unittest.TestCase):
             {"status": "ready", "approval": "delegated", "sha256": self.digest(brief)}
         )
         self.write_state(state)
+        self.attach_mainline_sources(state)
         result = self.run_cli("context", str(self.workspace), "--chapter", "1")
         self.assertIn("第一章计划", result.stdout)
         self.assertIn("阅读承诺", result.stdout)

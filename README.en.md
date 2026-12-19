@@ -2,7 +2,7 @@
 
 # Ani Book Skill
 
-**Give it one sentence and write a whole Chinese novel.**
+**Give it one sentence and write a complete novel in English or Chinese.**
 
 Book planning · Reference analysis · Original adaptation · Fanfic · Style and humanization · Serial fiction
 
@@ -16,9 +16,38 @@ Book planning · Reference analysis · Original adaptation · Fanfic · Style an
 
 ![ANI Book Skill editorial banner with book-page linework and a cobalt narrative thread](assets/workflow-hero.png)
 
-Ani Book Skill is a **Codex-native Skill for long-form Chinese fiction**. It organizes research, planning, prose, revision, and continuity into a resumable workflow, with artifacts stored in local Markdown / YAML files that you can read, edit, and back up.
+Ani Book Skill is a **portable [Agent Skill](https://agentskills.io/specification) for long-form fiction in English and Chinese**. It organizes research, planning, prose, revision, and continuity into a resumable workflow, with artifacts stored in local Markdown / YAML files that you can read, edit, and back up.
 
-**Codex understands and creates; the Skill defines the process; local tools check state, versions, and dependencies.** You can decide key settings yourself or delegate a defined scope to Codex.
+**Your assistant writes and reviews. The Skill defines the workflow. Local tools verify state, versions and dependencies.** You can decide key settings yourself or delegate a defined scope to your assistant.
+
+## Working with an existing manuscript
+
+| Ask the assistant | What happens |
+| --- | --- |
+| “Preview my half-finished book before continuing.” | Check the chapter breaks in a UTF-8 TXT, Markdown file or chapter folder. Confirm the preview to create protected copies in a new workspace. Review each chapter before continuing. |
+| “What does Mae know at the start of chapter 15?” | Look up facts recorded by that point. Compare explicit disclosures to Mae with what the reader has seen. Missing evidence stays unknown. |
+| “Keep changes 2 and 4 only.” | Compare the drafts, select numbered edits and save a separate candidate. Recheck if either file changes. |
+| “Give me an ebook too.” | After whole-book review, `export-epub` generates a navigable EPUB from the same accepted chapters as the TXT. |
+
+[Import and edit guide](references/author-manuscripts.md) · [Scene and reader checks](references/scene-and-reader-checks.md)
+
+For point-of-view checks, record established fact IDs in `continuity/disclosures.yaml`, for example `F-001: {reader: 3, CHAR-02: 5}`. Use `novelctl.py knowledge "<book>" --chapter 5 --view CHAR-02` to see that character’s knowledge before chapter 5. Append `--phase after` to include that chapter. Replace the view with `reader` or `author` for the reader or established facts. Use the author’s plan separately for future constraints.
+
+## Writing in English
+
+> Use `produce-long-form-novel` to plan a standalone mystery in British English. Twenty years after the ferry closed, the ticket clerk still sells one single ticket every day. Use close third person and past tense. Aim for 70,000 words. Show me two directions first.
+
+The [English fiction guide](references/english-fiction.md) covers readership, narrative distance, tense, dialogue, spelling and revision. You can discuss the project in Chinese and write the manuscript in English. The book keeps its language when the conversation changes.
+
+For a new book, specify `--language en`. Older books with no language field retain Chinese counting rules. These commands assume a source checkout and an explicit commitment to **at least** 70,000 words over 35 chapters. Omit `--min-body-words` for approximate targets.
+
+```sh
+python scripts/novelctl.py init novels/last-crossing --title "Last Crossing" --language en
+python scripts/novelctl.py set-ending novels/last-crossing --chapter 35 --min-body-words 70000
+python scripts/novelctl.py status novels/last-crossing --measure-length
+```
+
+Only accepted chapters with committed continuity count. Headings and HTML comments are excluded. Contractions and hyphenated compounds count once. Em dashes separate words. Some internal ledger headers and diagnostics remain in Chinese and stay out of the exported manuscript.
 
 ## Novel sample
 
@@ -81,18 +110,18 @@ flowchart TD
 | **4. Plan the current volume** | Confirm stage goals, major conflicts, and the production range. | Book-level volume strategy develops into the current skeleton, beat sheet, and chapter responsibilities. Near-term plans are concrete; distant plans remain flexible. |
 | **5. Produce chapters** | Read, correct, or accept at agreed checkpoints; you can delegate a range. | Chapter plan → context → complete prose → revision → review. Repairs are reviewed again; structural problems return to planning. |
 | **6. Sustain progress** | Give feedback and decide the next scope when the approved range ends. | Chapters cleared to proceed commit facts, promises, and character and relationship changes before the next chapter. Volume endings trigger payoff checks and rolling plans. |
-| **7. Close the book** | Confirm the ending and any intentionally open questions. | Codex compares the brief, story bible, volume plans, and continuity to check main-thread payoffs, character arcs, promises, and unresolved issues, then revises gaps. |
+| **7. Close the book** | Confirm the ending and any intentionally open questions. | The assistant compares the brief, story bible, volume plans, and continuity to check main-thread payoffs, character arcs, promises, and unresolved issues, then revises gaps. |
 | **8. Accept and export** | Confirm the final prose and delivery scope. | Check chapter coverage, matching review versions, and continuity commits; resolve blockers, then export stable prose to TXT. |
 
-**Completion means fulfilling the story's promises.** The main conflict and ending need a result, as do character and relationship changes. Outstanding promises should be paid off or deliberately left open by the author. Codex reviews closure using the existing artifacts, the author confirms it, and the exporter checks and combines stable chapters.
+**Completion means fulfilling the story's promises.** The main conflict and ending need a result, as do character and relationship changes. Outstanding promises should be paid off or deliberately left open by the author. The assistant reviews closure using the existing artifacts, the author confirms it, and the exporter checks and combines stable chapters.
 
 **Delegate the whole book**
 
-> Use `$produce-long-form-novel` to write a complete Chinese novel about a bookbinder who hears the last sentence cut from every book. Choose the remaining details, write through the ending, and deliver the full TXT.
+> Use `produce-long-form-novel` to write a complete English novel about a bookbinder who hears the last sentence cut from every book. Choose the remaining details, write through the ending, and deliver the full TXT.
 
 The workspace preserves the original premise and the last accepted chapter across sessions. For a guided project, try the following request.
 
-> Use `$produce-long-form-novel`. My first idea is: … Guide me from opening to completion. Save a novel workspace, confirm key settings progressively, and work within the chapter ranges I approve. At the ending, review book closure and export TXT.
+> Use `produce-long-form-novel`. My first idea is: … Guide me from opening to completion. Save a novel workspace, confirm key settings progressively, and work within the chapter ranges I approve. At the ending, review book closure and export TXT.
 
 Resume with:
 
@@ -136,7 +165,7 @@ flowchart TD
 
 Start with:
 
-> Use `$produce-long-form-novel` to analyze this text I am authorized to use: `<file path>`. Estimate its size and agree on scope and priorities with me, then compare and confirm the core reader promise. Keep batch notes and evidence; deliver an overview, requested sections, reusable mechanisms, and coverage gaps.
+> Use `produce-long-form-novel` to analyze this text I am authorized to use: `<file path>`. Estimate its size and agree on scope and priorities with me, then compare and confirm the core reader promise. Keep batch notes and evidence; deliver an overview, requested sections, reusable mechanisms, and coverage gaps.
 
 Then continue with:
 
@@ -180,7 +209,7 @@ Humanization focuses on clusters of templated language, vague explanation, conve
 
 ### Add methods from GitHub
 
-You can explicitly ask Codex to obtain writing-style or humanization Skills:
+You can explicitly ask your assistant to obtain writing-style or humanization Skills:
 
 `Register source → fetch candidate → pin version and verify content → review rules → author confirmation → local book snapshot`
 
@@ -209,29 +238,38 @@ Series projects can also extract private assets from accepted work. `fork` keeps
 
 ## Quick start
 
-### 1. Install in Codex
+### 1. Install in a writing project
 
-You need **Codex, Git, and Python 3.10+**. In PowerShell, run these commands where you want to keep the repository:
+For previews, give the assistant access to [SKILL.md](SKILL.md) and its references. Managed writing requires file access, **Python 3.10+ and PyYAML 6.x**. Without execution tools, keep work as previews or separate candidates. State verification and final export require the scripts. Local writing needs no additional model key.
 
-```powershell
-git clone https://github.com/ExplosiveCoderflome/ani-book-skill.git
-cd ani-book-skill
+Extract `produce-long-form-novel.zip` into the project's chosen `skills/` directory. The archive contains the named folder. Avoid duplicate installations. Gemini CLI may skip skills in an untrusted project. Its user-level alternative is `~/.agents/skills/`.
+
+| Client | Installed entry point relative to the writing project |
+| --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/build-skills) or [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/produce-long-form-novel/SKILL.md` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/produce-long-form-novel/SKILL.md` |
+| Other Agent Skills clients | Place the entire `produce-long-form-novel/` folder in the client's skills directory |
+
+For an extracted archive, run `python -m pip install -r ".agents/skills/produce-long-form-novel/requirements.txt"` from the writing project using the assistant's Python environment. Substitute `.claude` for `.agents` for Claude Code.
+
+To install or update from source, run these commands at the repository root with your target directory. Updates preserve files unique to the destination.
+
+```sh
 python -m pip install -r requirements.txt
-
-$skillBase = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
-$skillTarget = Join-Path $skillBase 'skills/produce-long-form-novel'
-python scripts/sync_skill_mirror.py sync . $skillTarget
-python scripts/sync_skill_mirror.py check . $skillTarget
+python scripts/sync_skill_mirror.py sync . "../my-writing/.agents/skills/produce-long-form-novel"
+python scripts/sync_skill_mirror.py check . "../my-writing/.agents/skills/produce-long-form-novel"
 ```
 
-`in_sync: true` confirms that source and installation match. Invoke `$produce-long-form-novel` in a new Codex conversation after installation. After updating the source and passing project validation, use the same sync commands to refresh the installed copy.
+`in_sync: true` confirms the source runtime files match. Build a distributable archive with `python scripts/sync_skill_mirror.py package . dist/produce-long-form-novel.zip`. Books, private libraries, tests and developer docs stay outside the package.
+
+**Switching clients** — Stop the previous writer. Open the same project and ask the new assistant to check state, the last accepted chapter and approvals before resuming. Old `codex_delegated` publishing rights require [explicit renewal](references/cross-book-asset-graph.md) for cross-client use. Installation paths follow the linked client docs. The two-chapter handoff test exercises independent script installations. Actual writing depends on client version, model and file permissions.
 
 ### 2. Describe the work you want
 
-| Starting point | Example for Codex |
+| Starting point | Example for your assistant |
 | --- | --- |
-| No idea | “Use `$produce-long-form-novel`. I have no idea yet; give me five opening seeds.” |
-| Selected direction | “Use `$produce-long-form-novel` to create a novel from this selected direction. Recommend the remaining settings: …” |
+| No idea | “Use `produce-long-form-novel`. I have no idea yet; give me five opening seeds.” |
+| Selected direction | “Use `produce-long-form-novel` to create a novel from this selected direction. Recommend the remaining settings: …” |
 | Reference analysis | “Analyze this text I am authorized to use. Estimate its size, confirm the scope, and compare its core reader promises.” |
 | Original adaptation | “Design original directions from this analysis. Rebuild the cast and world, and explain which mechanisms carry over and how they change.” |
 | Fanfic | “Continue from the last fully documented ending in this authorized analysis. Check the handoff conditions first.” |
@@ -245,7 +283,7 @@ An explicit no-idea request starts with five seeds; direction exploration compar
 <details>
 <summary><strong>Existing workspaces: common inspection and export commands</strong></summary>
 
-Run these from the repository root, replacing the path with your workspace:
+These examples assume a source checkout. For an installed Skill, use the full path to its scripts and supply the author’s workspace path.
 
 ```powershell
 $book = 'novels/my-book'
@@ -256,14 +294,14 @@ python scripts/novelctl.py export $book --dry-run
 python scripts/novelctl.py export $book
 ```
 
-Preview an older workspace migration with `python scripts/novelctl.py migrate $book --dry-run`. Tools inspect, maintain, and export; Codex carries out creative steps. See [SKILL.md](SKILL.md) and the [artifact contracts](references/artifact-contracts.md).
+Preview an older workspace migration with `python scripts/novelctl.py migrate $book --dry-run`. Tools inspect, maintain, and export; your assistant carries out creative steps. See [SKILL.md](SKILL.md) and the [artifact contracts](references/artifact-contracts.md).
 
 </details>
 
 ## Files, privacy, and project scope
 
 ```text
-SKILL.md                 Codex workflow entry point
+SKILL.md                 Portable workflow entry point
 references/              Planning, analysis, style, chapters, recovery, and asset contracts
 scripts/                 State, validation, retrieval, candidate checks, and export
 apps/workspace-reader/   Retired web reader prototype
@@ -275,15 +313,21 @@ trends/                  Private chart snapshots and research
 libraries/               Private cross-book assets and shared canon
 ```
 
-Manuscripts, source texts, research, and private asset directories are Git-ignored by default, with additional rules for environment files, keys, and backups. Authors can edit files directly; the workflow protects user edits and checks downstream invalidation. Token reporting distinguishes exact, estimated, and runtime-unavailable usage without presenting character counts as measured tokens.
+This checkout ignores manuscripts, source texts, research and private assets by default, with additional rules for environment files, keys, and backups. Check ignore rules separately in other projects. Authors can edit files directly and the workflow protects user edits and checks downstream invalidation. Token reporting distinguishes exact, estimated, and runtime-unavailable usage without presenting character counts as measured tokens.
 
-Codex is the sole engine for creative understanding, planning, generation, review, and judgment. Python validates state, retrieves material, and exports chapters. Authors can read and edit manuscripts and reference analyses directly in their local workspaces. The project draws on long-form production experience from [AI-Novel-Writing-Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant).
+The active assistant plans, writes and reviews. Python validates state, retrieves material, and exports chapters. Authors can read and edit manuscripts and reference analyses directly in their local workspaces. The project draws on long-form production experience from [AI-Novel-Writing-Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant).
 
 Chart research uses public metadata. Reference analysis uses authorized text and retains sources, scope, and evidence. Original work transfers abstract mechanisms; fanfic stays within the read scope. Humanization preserves facts, character goals, and author choices, with outcomes judged through prose and feedback.
 
 [Full Skill rules](SKILL.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache License 2.0](LICENSE)
 
 ## Latest update
+
+### 2026-12-19 · Workspace preview
+
+[English fiction](#writing-in-english) now supports word targets, a dedicated line edit and English TXT delivery.
+
+One package supports multiple installation layouts. Resuming a novel checks the previous chapter's approved prose, review and continuity delta. Shared assets use the library's current publishing grants. [Verification notes in Chinese](docs/qa/2026-12-19-portable-skill.md)
 
 ### 2026-11-21
 

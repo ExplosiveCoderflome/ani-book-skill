@@ -7,11 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class CodexNativeWorkflowDocsTests(unittest.TestCase):
+class PortableWorkflowDocsTests(unittest.TestCase):
     def test_required_architecture_documents_and_routes_exist(self) -> None:
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         for relative in (
-            "docs/plans/codex-native-novel-production-system.md",
+            "docs/plans/2026-12-19-portable-agent-skill.md",
             "references/generation-contracts.md",
             "references/auto-director-and-recovery.md",
             "references/cross-book-asset-graph.md",
@@ -44,32 +44,13 @@ class CodexNativeWorkflowDocsTests(unittest.TestCase):
         positions = [contract.index(step) for step in steps]
         self.assertEqual(sorted(positions), positions)
 
-    def test_project_keeps_the_codex_only_boundary(self) -> None:
-        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    def test_no_client_installation_or_provider_dependency_for_writing(self) -> None:
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for marker in ("CODEX_HOME", "sync_skill_mirror.py", "skill-installer", "Codex is the only"):
+            self.assertNotIn(marker, skill)
         requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
-        self.assertIn("Codex is the only creative", agents)
-        self.assertIn("Codex is the only engine for creative", skill)
-        self.assertIn("Codex 本身是唯一的创作理解", readme)
-        for forbidden in ("openai==", "anthropic", "litellm", "langchain"):
+        for forbidden in ("openai", "anthropic", "litellm", "langchain"):
             self.assertNotIn(forbidden, requirements)
-
-    def test_skill_currency_check_is_required_before_runs_and_sync(self) -> None:
-        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("first Skill run", agents)
-        self.assertIn("sync_skill_mirror.py check", agents)
-        self.assertIn("sync_skill_mirror.py sync", agents)
-        self.assertIn("After every functional edit", agents)
-        self.assertIn("This standing authorization applies without asking again", agents)
-        self.assertIn("$env:CODEX_HOME", agents)
-        self.assertNotIn("G:\\documents\\ani-book-skill", agents)
-        self.assertIn("Before the first production action", skill)
-        self.assertIn("sync_skill_mirror.py check", skill)
-        self.assertIn("After every functional edit", skill)
-        self.assertIn("automatically synchronize", skill)
-        self.assertIn("Never synchronize failed or unvalidated", skill)
 
     def test_opening_inspiration_and_two_brief_previews_are_documented(self) -> None:
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
@@ -87,7 +68,7 @@ class CodexNativeWorkflowDocsTests(unittest.TestCase):
             "先发散，后输出",
             "读者代入什么幻想",
             "前三章完成第一次有效反击或回报",
-            "长篇升级地图",
+            "长篇发展路线",
             "十秒可售",
             "三章兑现",
             "追读承诺",

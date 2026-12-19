@@ -66,6 +66,8 @@ def sha256(path: Path) -> str:
 
 
 def chapter_number(value: Any) -> int | None:
+    if str(value).strip().isdecimal():
+        return int(value)
     match = CHAPTER_PATTERN.search(str(value))
     return int(match.group(1)) if match else None
 
@@ -656,47 +658,134 @@ def open_payoff(status: str) -> bool:
     return status.strip() not in {"paid_off", "retired", "已兑现", "已回收", "已关闭", "已废弃"}
 
 
-def required_markdown_rows(workspace: Path, target: int, required_ids: Iterable[str]) -> list[tuple[str, str]]:
-    """Read specific rows from the original ledgers without requiring migration."""
+def ledger_records(path: Path):
+    """Accept compact archived ledgers as well as current Markdown tables."""
+    if not path.is_file():
+        return
+    headers = []
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        if not line.lstrip().startswith("|"):
+            headers = []
+            continue
+        cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        if cells[0] == "ID":
+            headers = cells
+        elif headers and len(headers) == len(cells) and not TABLE_SEPARATOR.match(line.strip()):
+            yield dict(zip(headers, cells)), line.strip()
+
+
+def record_chapter(row: dict[str, str]) -> int | None:
+    for field in ("发生章节", "首现", "章节", "启用窗口", "来源", "introduced_in", "Chapter"):
+        if row.get(field):
+            return chapter_number(row[field])
+    return None
+
+
+def available_at(introduced, updated, cutoff: int, historical: bool) -> bool:
+    start = chapter_number(introduced)
+    change = chapter_number(updated)
+    if historical and (not start or (updated and change is None)):
+        return False
+    return max(start or 0, change or 0) <= cutoff
+
+
+def markdown_context_rows(workspace: Path, target: int, required_ids: Iterable[str], *,
+                          historical: bool, after: bool = False):
+    """Select once, including optional rows. Never append an unfiltered fallback ledger."""
+    cutoff = target if after else target - 1
     missing = set(required_ids)
-    result = []
+    required, optional = [], []
     for relative in ("continuity/payoff-ledger.md", "continuity/resource-ledger.md",
                      "continuity/fact-ledger.md", "characters/character-roster.md"):
-        path = workspace / relative
-        if not path.is_file():
-            continue
-        headers = []
-        for line in path.read_text(encoding="utf-8-sig").splitlines():
-            if not line.lstrip().startswith("|"):
-                headers = []
+        for row, line in ledger_records(workspace / relative):
+            key = row["ID"]
+            introduced = record_chapter(row)
+            updated = row.get("更新章节") or row.get("updated_in")
+            if not available_at(introduced, updated, cutoff, historical):
                 continue
-            cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
-            if cells[0] == "ID":
-                headers = cells
-                continue
-            if not headers or len(headers) != len(cells):
-                continue
-            row = dict(zip(headers, cells))
-            key = cells[0]
-            introduced = chapter_number(row.get("发生章节") or row.get("首现") or row.get("来源"))
-            if introduced and introduced > target:
-                continue
-            due = payoff_due(row.get("目标窗口", ""), target) and open_payoff(row.get("当前状态", ""))
+            due = False
+            if relative.endswith("payoff-ledger.md"):
+                window = row.get("目标窗口", "")
+                active = open_payoff(row.get("当前状态", ""))
+                if historical and not updated:
+                    # Current payoff status/progress can disclose a later resolution.
+                    line = f"| {key} | {row.get('承诺/伏笔', '')} | {introduced} | {window} | status unknown |"
+                    active = True
+                due = active and payoff_due(window, target)
+                if not active and key not in missing:
+                    continue
             if key in missing or due:
-                result.append((relative, line.strip()))
+                required.append((relative, line))
                 missing.discard(key)
+            elif not relative.startswith("characters/"):
+                optional.append((introduced or 0, relative, line))
     if missing:
         raise ValueError("required continuity IDs unavailable: " + ", ".join(sorted(missing)))
-    return result
+    optional.sort(key=lambda row: -row[0])
+    return required, [(relative, line) for _, relative, line in optional]
+
+
+def required_markdown_rows(workspace: Path, target: int, required_ids: Iterable[str]) -> list[tuple[str, str]]:
+    state_path = workspace / "novel-state.yaml"
+    state = read_yaml(state_path) if state_path.is_file() else {}
+    last = chapter_number(state.get("continuity", {}).get("last_committed_chapter")) or 0
+    return markdown_context_rows(workspace, target, required_ids, historical=target <= last)[0]
+
+
+def knowledge(workspace: Path, chapter: int, view: str, phase: str) -> dict:
+    """Return only established facts. Involvement never implies knowledge."""
+    if chapter < 1 or not view.strip():
+        raise ValueError("provide a positive chapter and a non-empty view")
+    state = read_yaml(workspace / "novel-state.yaml")
+    last = chapter_number(state.get("continuity", {}).get("last_committed_chapter")) or 0
+    cutoff = chapter if phase == "after" else chapter - 1
+    if cutoff > last:
+        raise ValueError("knowledge requested beyond the last committed chapter")
+    if (workspace / STORE_RELATIVE).is_dir():
+        store = load_store(workspace)
+        errors = validate_store(workspace, store)
+        if errors:
+            raise ValueError("invalid continuity store: " + "; ".join(errors))
+        facts = store["facts"]
+    else:
+        facts = [{"id": row["ID"], "summary": row.get("稳定事实") or row.get("已证事实") or row.get("summary"),
+                  "introduced_in": record_chapter(row), "updated_in": row.get("更新章节") or row.get("updated_in")}
+                 for row, _ in ledger_records(workspace / "continuity/fact-ledger.md")]
+    path = workspace / "continuity/disclosures.yaml"
+    timeline = read_yaml(path) if path.is_file() else {}
+    if not isinstance(timeline, dict):
+        raise ValueError("disclosures.yaml must map fact IDs to disclosure chapters")
+    index = {f["id"]: f for f in facts}
+    if len(index) != len(facts):
+        raise ValueError("duplicate fact ID in ledger")
+    for key, events in timeline.items():
+        if key not in index or not isinstance(events, dict):
+            raise ValueError(f"invalid disclosure entry: {key}")
+        start = chapter_number(index[key]["introduced_in"])
+        for audience, number in events.items():
+            if (not isinstance(audience, str) or not audience.strip() or audience == "author"
+                    or type(number) is not int or not start or not start <= number <= last):
+                raise ValueError(f"invalid disclosure chapter or audience for {key}")
+    result = []
+    for fact in facts:
+        key = fact["id"]
+        if not fact["summary"] or not available_at(fact["introduced_in"], fact.get("updated_in"), cutoff, True):
+            continue
+        since = chapter_number(fact["introduced_in"]) if view == "author" else timeline.get(key, {}).get(view)
+        if since is not None and since <= cutoff:
+            result.append({"id": key, "summary": fact["summary"], "known_from": since})
+    return {"chapter": chapter, "phase": phase, "view": view, "facts": result}
 
 
 def assemble_context(workspace: Path, target: int, characters: set[str], budget: int,
-                     required_ids: Iterable[str] = ()) -> str:
+                     required_ids: Iterable[str] = (), *, after: bool = False) -> str:
     store = load_store(workspace)
     errors = validate_store(workspace, store)
     if errors:
         raise ValueError("cannot assemble invalid store: " + "; ".join(errors))
-    selected_ids = index_candidate_ids(workspace, target, store["manifest"]["revision"])
+    cutoff = target if after else target - 1
+    historical = cutoff < (chapter_number(store["manifest"]["last_committed_chapter"]) or 0)
+    selected_ids = index_candidate_ids(workspace, cutoff, store["manifest"]["revision"])
     source = "SQLite candidates + YAML authority" if selected_ids is not None else "YAML direct fallback (SQLite missing or stale)"
     header = f"<!-- continuity-context: revision {store['manifest']['revision']}; source: {source} -->\n\n# 第{target:03d}章连续性上下文\n"
     pins = dict.fromkeys(required_ids)
@@ -705,8 +794,8 @@ def assemble_context(workspace: Path, target: int, characters: set[str], budget:
     def add(item: dict, rank: int, label: str, fields: Iterable[str]) -> None:
         key = item["id"]
         if (selected_ids is not None and key not in selected_ids
-                or (chapter_number(item.get("introduced_in")) or 0) > target
-                or (chapter_number(item.get("updated_in")) or 0) > target):
+                or not available_at(item.get("introduced_in", item.get("updated_in")),
+                                    item.get("updated_in"), cutoff, historical)):
             return
         if key in pins:
             rank = 0
@@ -716,6 +805,9 @@ def assemble_context(workspace: Path, target: int, characters: set[str], budget:
 
     for item in store["payoffs"]:
         window = item.get("target_window", "")
+        if historical and "migrated" in item.get("tags", []):
+            # Legacy migration did not capture the chapter of the last change.
+            item = dict(item, status="unknown", latest_progress="", risks_next_window="")
         active = open_payoff(item.get("status", ""))
         if active or item["id"] in pins:
             due = active and payoff_due(window, target)
@@ -811,7 +903,7 @@ def command_index(args: argparse.Namespace) -> None:
 
 def command_context(args: argparse.Namespace) -> None:
     chars = set(split_list(args.characters)) if args.characters else set()
-    print(assemble_context(args.workspace.resolve(), args.chapter, chars, args.max_chars, args.require_id), end="")
+    print(assemble_context(args.workspace.resolve(), args.chapter, chars, args.max_chars, args.require_id, after=args.phase == "after"), end="")
 
 
 def command_checkpoint(args: argparse.Namespace) -> None:
@@ -834,6 +926,7 @@ def build_parser() -> argparse.ArgumentParser:
     context = subparsers.add_parser("assemble-context", help="Assemble bounded context from YAML authority")
     context.add_argument("workspace", type=Path)
     context.add_argument("--chapter", type=int, required=True)
+    context.add_argument("--phase", choices=("before", "after"), default="before")
     context.add_argument("--characters", default="")
     context.add_argument("--require-id", action="append", default=[], help="include this continuity ID or report why it cannot fit")
     context.add_argument("--max-chars", type=int, default=9000)

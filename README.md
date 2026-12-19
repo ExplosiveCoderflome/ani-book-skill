@@ -2,7 +2,7 @@
 
 # Ani Book Skill
 
-**给一句设定，写出一整部长篇小说。**
+**给一句设定，用中文或英文写出一整部长篇小说。**
 
 开书 · 拆书 · 原创机制迁移 · 同人创作 · 写法与去 AI 化 · 长篇连载
 
@@ -16,9 +16,38 @@
 
 ![ANI Book Skill：书页线条与钴蓝叙事线组成的品牌横幅](assets/workflow-hero.png)
 
-Ani Book Skill 是面向中文长篇小说的 **Codex 原生 Skill**。它把选题、拆书、规划、正文、修订和连续性维护组织成可恢复的工作流，产物保存在你能直接阅读、编辑和备份的本地 Markdown / YAML 文件中。
+Ani Book Skill 是面向中英文长篇小说的 **通用 [Agent Skill](https://agentskills.io/specification)**。它把选题、拆书、规划、正文、修订和连续性维护组织成可恢复的工作流，产物保存在你能直接阅读、编辑和备份的本地 Markdown / YAML 文件中。
 
-**Codex 负责理解与创作，Skill 规定流程，本地工具核对状态、版本和依赖。** 你可以逐项决定关键设置，也可以把指定范围交给 Codex 推进。
+**AI 助手负责理解与创作，Skill 规定流程，本地工具核对状态、版本和依赖。** 你可以逐项决定关键设置，也可以把指定范围交给 AI 助手推进。
+
+## 带着旧稿来写
+
+| 你可以直接说 | 助手会怎么做 |
+| --- | --- |
+| “这是我写到一半的小说，先看能不能接着写。” | 预览 UTF-8 TXT、Markdown 或分章目录，检查分章、重号、开头材料和空章。确认后用新工作区保存受保护的副本，逐章核对再续写。 |
+| “回到第 15 章，读者和小余分别知道什么？” | 按章前或章末查询已发生事实，依据披露记录分别列出读者和角色已知信息。缺少记录时回查原文。 |
+| “只接受第 2、4 处修改。” | 比较两版，按编号选择差异，另存候选稿。只要任一稿件变化，就重新比较。 |
+| “交稿时也给我一本电子书。” | 全本审校通过后，可用 `export-epub` 从同一验收版本生成含章节目录的 EPUB。 |
+
+[旧稿接入与改稿操作](references/author-manuscripts.md) · [时间线与知情边界](references/context-and-continuity.md) · [推理、关系和成长场景例子](references/scene-and-reader-checks.md)
+
+## 用英文创作
+
+可以用中文确定方向，让助手用英文写正文，也可以全程使用英文。比如：
+
+> 使用 `produce-long-form-novel`。中文讨论，用英式英语写一部独立悬疑小说。渡船停运二十年后，一名售票员每天仍卖出一张去程票。采用第三人称限知视角和过去时，预计 70,000 词。先给我两个方向。
+
+[英文创作指引](references/english-fiction.md)涵盖目标读者、叙事距离、时态、对白、英美拼写和逐章修订。切换对话语言不会改变已确定的正文语言。英文单本也可用内部篇章做分卷规划。
+
+新书的正文语言保存在 `novel.language`。命令行默认 `zh`，英文书开书时加 `--language en`。旧书没有该字段时保留中文统计规则，不会自动翻译正文。下面以作者已指定 35 章、**至少** 70,000 词为例。仅有大致目标时省略最低词数参数。
+
+```sh
+python scripts/novelctl.py init novels/last-crossing --title "Last Crossing" --language en
+python scripts/novelctl.py set-ending novels/last-crossing --chapter 35 --min-body-words 70000
+python scripts/novelctl.py status novels/last-crossing --measure-length
+```
+
+英文书按已验收且提交连续性的正文词数检查进度和交付。标题和 HTML 注释不计入，缩写 `can’t` 和连字符复合词各计一词，破折号分隔两词。部分内部台账表头和工具诊断仍为中文，不会写进小说 TXT。
 
 ## 小说实测
 
@@ -81,18 +110,18 @@ flowchart TD
 | **4. 规划当前卷** | 确认阶段目标、主要冲突和当前生产范围。 | 全书卷战略逐层落到当前卷骨架、节奏板和章节职责；近期具体，远期保留调整空间。 |
 | **5. 逐章生产** | 在约定节点阅读、纠正或验收，也可授权连续推进一个范围。 | 本章计划 → 上下文 → 整章正文 → 二稿 → 审校；修复后重新审校，结构问题回到规划。 |
 | **6. 持续推进** | 给出反馈；到达授权范围末尾后决定接下来的范围。 | 允许推进的章节先提交事实、伏笔、角色和关系变化，再进入下一章；卷末回看阶段兑现，滚动规划下一卷。 |
-| **7. 收束全书** | 确认结局效果和有意保留的开放问题。 | Codex 对照简报、故事圣经、卷规划与连续性检查主线兑现、人物弧线、伏笔回收及未解决问题，再修订需补足的部分。 |
+| **7. 收束全书** | 确认结局效果和有意保留的开放问题。 | AI 助手对照简报、故事圣经、卷规划与连续性检查主线兑现、人物弧线、伏笔回收及未解决问题，再修订需补足的部分。 |
 | **8. 验收与导出** | 确认最终正文和交付范围。 | 核对预定章节是否齐全、审校版本是否匹配、连续性是否提交，处理阻断问题后导出稳定正文 TXT。 |
 
-**完本检查关注故事是否完成承诺。** 主冲突与结局需要落地，人物和关系的变化需要有结果；伏笔与未完事项应已兑现，或被作者明确保留。全书收束由 Codex 结合现有工件检查、作者确认，导出工具负责核对稳定章节并合并正文。
+**完本检查关注故事是否完成承诺。** 主冲突与结局需要落地，人物和关系的变化需要有结果；伏笔与未完事项应已兑现，或被作者明确保留。全书收束由 AI 助手结合现有工件检查、作者确认，导出工具负责核对稳定章节并合并正文。
 
 **一句话委托整本**
 
-> 使用 `$produce-long-form-novel`，把“修书匠能听见每本书被删掉的最后一句话”写成一部完整长篇，其他你定，写到完结并交付全本 TXT。
+> 使用 `produce-long-form-novel`，把“修书匠能听见每本书被删掉的最后一句话”写成一部完整长篇，其他你定，写到完结并交付全本 TXT。
 
-书名、篇幅和卷数可以交给 Codex。原始设定保存在工作区，中断后按已验收的章节续写。想亲自决定方向时，也可以这样开书。
+书名、篇幅和卷数可以交给 AI 助手。原始设定保存在工作区，中断后按已验收的章节续写。想亲自决定方向时，也可以这样开书。
 
-> 使用 `$produce-long-form-novel`。我的第一个想法是：……。请引导我从开书走到完本，保存小说工作区，逐步确认关键设置，按我批准的章节范围推进；写到结尾后检查全书收束并导出 TXT。
+> 使用 `produce-long-form-novel`。我的第一个想法是：……。请引导我从开书走到完本，保存小说工作区，逐步确认关键设置，按我批准的章节范围推进；写到结尾后检查全书收束并导出 TXT。
 
 中断后可以说：
 
@@ -136,7 +165,7 @@ flowchart TD
 
 可以这样开始：
 
-> 使用 `$produce-long-form-novel`，拆解这份我有权使用的文本：`<文件路径>`。先估算规模，与我确定阅读范围和拆解重点，再比较并确认核心阅读承诺。按批次保留笔记与证据，最后交付总览、专项分析、可复用机制和覆盖缺口。
+> 使用 `produce-long-form-novel`，拆解这份我有权使用的文本：`<文件路径>`。先估算规模，与我确定阅读范围和拆解重点，再比较并确认核心阅读承诺。按批次保留笔记与证据，最后交付总览、专项分析、可复用机制和覆盖缺口。
 
 接着可以说：
 
@@ -180,7 +209,7 @@ flowchart TD
 
 ### 从 GitHub 获取补充方法
 
-需要外部方法时，可以明确要求 Codex 获取写法或去 AI 化 Skill：
+需要外部方法时，可以明确要求 AI 助手获取写法或去 AI 化 Skill：
 
 `登记来源 → 获取候选 → 固定版本与核验内容 → 审阅规则 → 作者确认 → 本书写法快照`
 
@@ -209,29 +238,38 @@ flowchart TD
 
 ## 快速开始
 
-### 1. 安装到 Codex
+### 1. 安装到写作项目
 
-需要 **Codex、Git、Python 3.10+**。下面以 PowerShell 为例，在准备存放项目的位置运行：
+只想试写时，可以让能读取文件的助手打开 [SKILL.md](SKILL.md) 并按需读取参考文档。管理长篇工作区需要文件读写、**Python 3.10+ 与 PyYAML 6.x**。没有命令执行能力时可预览或另存候选稿，不能核验状态或导出已验收全书。日常写作不需要额外的模型密钥。
 
-```powershell
-git clone https://github.com/ExplosiveCoderflome/ani-book-skill.git
-cd ani-book-skill
+**选择一个安装位置。** 下表以作者项目根目录为起点。解压 `produce-long-form-novel.zip` 到对应的 `skills/` 目录，包内已含同名文件夹。已有同名安装时先检查重复副本。Gemini CLI 在不受信任的项目中可能跳过项目技能，也可以将同一目录放在用户级 `~/.agents/skills/`。
+
+| 客户端 | 安装后入口 |
+| --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/build-skills) 或 [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/produce-long-form-novel/SKILL.md` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/produce-long-form-novel/SKILL.md` |
+| 其他支持 Agent Skills 的助手 | 将完整的 `produce-long-form-novel/` 放到该工具的技能目录 |
+
+使用压缩包时从写作项目运行 `python -m pip install -r ".agents/skills/produce-long-form-novel/requirements.txt"`，Claude Code 将 `.agents` 替换为 `.claude`。依赖需安装到助手实际使用的 Python 环境中。
+
+**从源码安装或更新**时，在本仓库根目录执行以下命令，把最后一个参数改成实际目标目录。更新仅复制不同文件，保留目标独有文件。
+
+```sh
 python -m pip install -r requirements.txt
-
-$skillBase = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
-$skillTarget = Join-Path $skillBase 'skills/produce-long-form-novel'
-python scripts/sync_skill_mirror.py sync . $skillTarget
-python scripts/sync_skill_mirror.py check . $skillTarget
+python scripts/sync_skill_mirror.py sync . "../my-writing/.agents/skills/produce-long-form-novel"
+python scripts/sync_skill_mirror.py check . "../my-writing/.agents/skills/produce-long-form-novel"
 ```
 
-`in_sync: true` 表示源码与安装副本一致。安装后在新的 Codex 对话中调用 `$produce-long-form-novel`。以后更新源码并通过项目验证后，可用同一组同步命令更新安装副本。
+`in_sync: true` 表示源码运行文件与安装副本一致。只需要分发包时，执行 `python scripts/sync_skill_mirror.py package . dist/produce-long-form-novel.zip`。压缩包不含书稿、私有资产、测试或开发文档。
+
+**换工具续写**时，先让原会话停止写入，再用新工具打开同一个写作项目。可以说“继续 `novels/my-book/`，先核对状态、章尾版本与授权范围，再从下一步继续”。旧资产库的 `codex_delegated` 不会自动扩大为跨工具发布权，详见[共享资产授权](references/cross-book-asset-graph.md)。安装路径依据各客户端文档，脚本已用两份独立安装完成两章交接测试。实际创作效果取决于客户端版本、模型和文件权限。
 
 ### 2. 直接描述你要做的事
 
-| 起点 | 给 Codex 的示例 |
+| 起点 | 给助手的示例 |
 | --- | --- |
-| 没有想法 | “使用 `$produce-long-form-novel`，我还没有想法，先给我五条开书种子。” |
-| 已选方向 | “使用 `$produce-long-form-novel`，按下面这个已选方向创建小说，其余未决设置由你推荐：……” |
+| 没有想法 | “使用 `produce-long-form-novel`，我还没有想法，先给我五条开书种子。” |
+| 已选方向 | “使用 `produce-long-form-novel`，按下面这个已选方向创建小说，其余未决设置由你推荐：……” |
 | 拆书 | “拆解这份我有权使用的文本，先估算规模，确认范围，再比较它的核心阅读承诺。” |
 | 原创机制迁移 | “根据这份拆书设计原创方向，重建人物与世界，说明保留哪些机制以及怎样改造。” |
 | 同人 | “基于这份授权拆书，从最后一个完整记录的章末继续，先检查交接条件。” |
@@ -245,7 +283,7 @@ python scripts/sync_skill_mirror.py check . $skillTarget
 <details>
 <summary><strong>已有工作区：常用检查与导出命令</strong></summary>
 
-在仓库根目录运行，将路径替换为你的实际工作区：
+以下为源码目录示例。使用安装包时，将 `scripts/` 换成技能目录下的完整脚本路径，书稿路径指向作者的工作区。
 
 ```powershell
 $book = 'novels/my-book'
@@ -256,14 +294,14 @@ python scripts/novelctl.py export $book --dry-run
 python scripts/novelctl.py export $book
 ```
 
-迁移旧工作区前，先运行 `python scripts/novelctl.py migrate $book --dry-run`。工具负责检查、维护与导出，创作步骤由 Codex 执行。完整说明见 [SKILL.md](SKILL.md) 与 [工件合同](references/artifact-contracts.md)。
+迁移旧工作区前，先运行 `python scripts/novelctl.py migrate $book --dry-run`。工具负责检查、维护与导出，创作步骤由 AI 助手执行。完整说明见 [SKILL.md](SKILL.md) 与 [工件合同](references/artifact-contracts.md)。
 
 </details>
 
 ## 文件、隐私与项目边界
 
 ```text
-SKILL.md                 Codex 创作流程入口
+SKILL.md                 通用创作流程入口
 references/              开书、拆书、写法、章节、恢复与跨书规则
 scripts/                 状态、校验、检索、候选核验与导出工具
 apps/workspace-reader/   已停止维护的 Web 阅读台原型
@@ -275,15 +313,21 @@ trends/                  私有榜单快照与研究
 libraries/               私有跨书资产与共享 IP 资料
 ```
 
-真实稿件、来源文本、研究和私有资产目录默认被 Git 忽略；环境配置、密钥和备份文件也有对应忽略规则。作者可以直接编辑文件，工作流会保护用户编辑并检查下游是否失效。Token 用量区分精确值、估算值与运行时不可获取，不以字符数伪造用量。
+本源码仓库中的真实稿件、来源文本、研究和私有资产目录默认被 Git 忽略；环境配置、密钥和备份文件也有对应忽略规则。安装到其他项目时应单独确认 Git 忽略规则。作者可以直接编辑文件，工作流会保护用户编辑并检查下游是否失效。Token 用量区分精确值、估算值与运行时不可获取，不以字符数伪造用量。
 
-Codex 本身是唯一的创作理解、规划、生成、审校与判断引擎，Python 处理状态校验、检索与导出。小说和拆书资料可以直接在本地工作区阅读和编辑。本项目吸收了 [AI-Novel-Writing-Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant) 的长篇生产经验。
+当前 AI 助手负责创作、规划和审校，Python 处理状态校验、检索与导出。小说和拆书资料可以直接在本地工作区阅读和编辑。本项目吸收了 [AI-Novel-Writing-Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant) 的长篇生产经验。
 
 榜单研究只用公开元数据；拆书使用有权处理的文本，保留来源、覆盖范围与证据。原创建议迁移抽象机制，同人创作遵守已读范围。去 AI 化修订保留事实、人物目的和作者选择，效果仍需结合成稿与反馈判断。
 
 [完整 Skill 规则](SKILL.md) · [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md) · [Apache License 2.0](LICENSE)
 
 ## 最新更新
+
+### 2026-12-19 · 工作区预览
+
+新增[英文创作](#用英文创作)，支持英文词数目标、英文修订及 TXT 交付。
+
+同一个安装包可放入不同客户端的技能目录。续写时核对前一章的定稿、审校和连续性差分，跨书发布按库中当前授权执行。[安装步骤](#快速开始) · [兼容性验证记录](docs/qa/2026-12-19-portable-skill.md)
 
 ### 2026-11-21
 

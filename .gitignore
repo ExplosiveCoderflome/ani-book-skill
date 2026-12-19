@@ -60,3 +60,6 @@ apps/workspace-reader/build/
 apps/workspace-reader/.react-router/
 apps/workspace-reader/*.log
 apps/workspace-reader/reader.local.json
+
+# Local distribution archives
+/dist/

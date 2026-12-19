@@ -59,10 +59,17 @@ class AssetGraphCliTests(unittest.TestCase):
         (self.workspace / "chapters/chapter-001/draft.md").write_text("# 第一章\n\n稳定正文。\n", encoding="utf-8")
         (self.workspace / "chapters/chapter-001/plan.md").write_text("# 第一章计划\n核验资产约束。", encoding="utf-8")
         (self.workspace / "novel-brief.md").write_text("# 简报\n调查故事。", encoding="utf-8")
+        artifacts = {"chapter_001_plan": {"path": "chapters/chapter-001/plan.md", "volume": 1}}
+        for key, relative in (("story_bible", "story-bible.md"), ("volume_01_skeleton", "volumes/volume-01.md")):
+            path = self.workspace / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("查清钥匙来源。", encoding="utf-8")
+            artifacts[key] = {"path": relative, "status": "ready"}
         (self.workspace / "novel-state.yaml").write_text(
             yaml.safe_dump(
                 {
                     "schema_version": 3,
+                    "artifacts": artifacts,
                     "continuity": {"last_committed_chapter": "chapter-001"},
                 },
                 allow_unicode=True,
@@ -165,17 +172,82 @@ class AssetGraphCliTests(unittest.TestCase):
         published = self.run_cli("publish", self.library, self.candidate("ASSET-ONE"), "--author-approved")
         self.assertEqual("ASSET-ONE", json.loads(published.stdout)["published"])
 
+    def test_candidate_cannot_grant_publication_or_revive_a_revoked_grant(self) -> None:
+        self.init_library()
+        manifest = self.library / "library.yaml"
+        before = manifest.read_bytes()
+        self.assertNotIn("creative_engine", yaml.safe_load(before))
+        for claimed in ("agent_delegated", "codex_delegated"):
+            candidate = self.candidate("ITEM", governance=claimed)
+            self.assertNotEqual(0, self.run_cli("publish", self.library, candidate, check=False).returncode)
+            self.assertEqual(before, manifest.read_bytes())
+        self.run_cli("publish", self.library, candidate, "--author-approved")
+        shared = self.library / "assets/ITEM.yaml"
+        self.assertEqual("author_approval", yaml.safe_load(shared.read_bytes())["governance"])
+        self.run_cli("delegate", self.library, "ITEM", "--enabled")
+        self.run_cli("import", self.library, self.workspace, "ITEM", "--mode", "sync")
+        self.run_cli("delegate", self.library, "ITEM")
+        local = self.workspace / "cross-book-assets/ITEM.yaml"
+        links = self.workspace / "continuity/data/asset-links.yaml"
+        old = {p: p.read_bytes() for p in (manifest, shared, local, links)}
+        for args in (("publish", self.library, local),
+                     ("resolve", self.library, self.workspace, "ITEM", "--action", "publish-local")):
+            self.assertIn("author-approved", self.run_cli(*args, check=False).stderr)
+            self.assertEqual(old, {p: p.read_bytes() for p in old})
+
+    def test_legacy_grants_are_readable_but_require_explicit_portable_consent(self) -> None:
+        self.init_library()
+        candidate = self.candidate("OLD", namespace="universe")
+        self.run_cli("publish", self.library, candidate, "--author-approved")
+        manifest = self.library / "library.yaml"
+        shared = self.library / "assets/OLD.yaml"
+        data = yaml.safe_load(manifest.read_bytes())
+        data.update(creative_engine="codex", universe_governance="codex_delegated")
+        manifest.write_text(yaml.safe_dump(data), encoding="utf-8")
+        data = yaml.safe_load(shared.read_bytes())
+        data["governance"] = "codex_delegated"
+        data.pop("content_sha256")
+        stable = {k: v for k, v in data.items() if k != "updated_at"}
+        encoded = yaml.safe_dump(stable, allow_unicode=True, sort_keys=True, width=1000).encode()
+        data["content_sha256"] = hashlib.sha256(encoded).hexdigest()
+        shared.write_text(yaml.safe_dump(data), encoding="utf-8")
+        old = (manifest.read_bytes(), shared.read_bytes())
+        self.run_cli("validate", self.library)
+        self.assertIn("author-approved", self.run_cli("publish", self.library, candidate, check=False).stderr)
+        self.assertEqual(old, (manifest.read_bytes(), shared.read_bytes()))
+        self.run_cli("delegate-universe", self.library, "--enabled")
+        self.run_cli("import", self.library, self.workspace, "OLD", "--mode", "sync")
+        args = ("resolve", self.library, self.workspace, "OLD", "--action", "publish-local")
+        self.run_cli(*args)
+        self.run_cli("delegate-universe", self.library)
+        self.assertIn("author-approved", self.run_cli(*args, check=False).stderr)
+        self.run_cli(*args, "--author-approved")
+        self.assertEqual("codex_delegated", yaml.safe_load(shared.read_bytes())["governance"])
+        self.assertEqual("codex", yaml.safe_load(manifest.read_bytes())["creative_engine"])
+
+    def test_namespace_and_local_id_cannot_redirect_publication(self) -> None:
+        self.init_library()
+        self.run_cli("publish", self.library, self.candidate("ONE"), "--author-approved")
+        self.run_cli("delegate-universe", self.library, "--enabled")
+        self.assertIn("namespace", self.run_cli("publish", self.library, self.candidate("ONE", namespace="universe"), check=False).stderr)
+        self.run_cli("import", self.library, self.workspace, "ONE", "--mode", "sync")
+        local = self.workspace / "cross-book-assets/ONE.yaml"
+        local.write_bytes(self.candidate("TWO", namespace="universe").read_bytes())
+        result = self.run_cli("resolve", self.library, self.workspace, "ONE", "--action", "publish-local", check=False)
+        self.assertIn("asset id", result.stderr)
+        self.assertFalse((self.library / "assets/TWO.yaml").exists())
+
     def test_delegation_import_modes_and_conflict_protection(self) -> None:
         self.init_library()
         self.run_cli("publish", self.library, self.candidate("ASSET-SYNC"), "--author-approved")
         delegated = self.run_cli("delegate", self.library, "ASSET-SYNC", "--enabled")
-        self.assertEqual("codex_delegated", json.loads(delegated.stdout)["governance"])
+        self.assertEqual("agent_delegated", json.loads(delegated.stdout)["governance"])
         self.run_cli("import", self.library, self.workspace, "ASSET-SYNC", "--mode", "sync")
         local = self.workspace / "cross-book-assets/ASSET-SYNC.yaml"
         original = local.read_text(encoding="utf-8")
 
         shared_update = yaml.safe_load(self.candidate("ASSET-SYNC").read_text(encoding="utf-8"))
-        shared_update["governance"] = "codex_delegated"
+        shared_update["governance"] = "agent_delegated"
         shared_update["content"]["rule"] = "共享正史的已批准更新。"
         shared_candidate = self.root / "shared-update.yaml"
         shared_candidate.write_text(yaml.safe_dump(shared_update, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -339,7 +411,7 @@ class AssetGraphCliTests(unittest.TestCase):
         (self.library / "library.yaml").write_text(yaml.safe_dump(legacy_manifest, allow_unicode=True, sort_keys=False), encoding="utf-8")
         delegated = json.loads(self.run_cli("delegate-universe", self.library, "--enabled").stdout)
         self.assertEqual("libraries", delegated["universe_id"])
-        self.assertEqual("codex_delegated", delegated["governance"])
+        self.assertEqual("agent_delegated", delegated["governance"])
 
         self.run_cli("publish", self.library, self.candidate("CHAR-ONE", namespace="universe", kind="character"))
         reusable = self.run_cli("publish", self.library, self.candidate("REUSE-ONE"), check=False)

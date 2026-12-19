@@ -10,10 +10,14 @@ permissions:
 
 jobs:
   python-tools:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest]
         python-version: ['3.10', '3.12']
+        include:
+          - os: windows-latest
+            python-version: '3.12'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,5 +39,7 @@ jobs:
           python scripts/novelctl.py --help
           python scripts/asset_graph.py --help
           python scripts/sync_skill_mirror.py --help
+      - name: Build portable Skill
+        run: python scripts/sync_skill_mirror.py package . dist/produce-long-form-novel.zip
       - name: Run tests
         run: python -m unittest discover -s tests -v

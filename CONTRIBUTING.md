@@ -19,10 +19,13 @@
 
 ## 本地检查
 
-本项目目前只使用 Python 标准库。提交前请至少运行：
+使用 Python 3.10+ 和 PyYAML 6.x。在源码根目录执行以下检查。安装包仅包含运行文件、许可与可选界面配置。测试会在临时项目验证两个安装目录交接，不需要模型账号。
 
 ```powershell
-python -m compileall scripts
+python -m pip install -r requirements.txt
+python -m compileall -q scripts
+python -m unittest discover -s tests -v
+python scripts/sync_skill_mirror.py package . dist/produce-long-form-novel.zip
 python scripts/export_novel_txt.py --help
 python scripts/check_continuity_workspace.py --help
 ```
