@@ -1,0 +1,231 @@
+- chapter: 1
+  sha256: b6726d252663bb083fe214f0f7ac6e87007393c1c46da7af6b4da4971c2c25ab
+  summary: 禄娘拿门铃的铃舌压住担保单，来人得自己开口。
+  quote: 铃舌轻轻取了出来
+  events:
+  - kind: plant
+    id: 孔豆
+    quote: 细瞧是两片合在一起，侧面有个洞
+  - kind: voice
+    id: 禄娘
+    quote: 禄娘把铃舌轻轻取了出来
+- chapter: 2
+  sha256: f910fbf5ad5189f0c5a565db0deaa5b6f9b4f2e89957efc0aed2b0a1a6a9eaff
+  summary: 来人提起替师傅找字时见过的纸。
+  quote: 你们要看的纸
+  events: []
+- chapter: 3
+  sha256: 8cdd76d0eb6674c5f085a80b4edcffca062836e8a7ccc5c5f90213b33044c821
+  summary: 隐雪愿领人看版，先要对方答应不画进人的手。
+  quote: 别把人的手也画进去。我
+  events: []
+- chapter: 4
+  sha256: ff8c65ad3939f37373e743bc57c668c8fa570f291bf74e22a619ab968cdf39c4
+  summary: 季杼与隐雪叠纸，倒七余下一横。
+  quote: 圆眼盖住倒七的弯头
+  events: []
+- chapter: 5
+  sha256: ad3daf7e31a71d306c15d108c81e9b16aaa8312a347ae411fff31d70a2ed9479
+  summary: 有人追问当年声称被水冲走的东西。
+  quote: 你当年同我说这已经给水冲走了
+  events: []
+- chapter: 6
+  sha256: ba9f966ad707ed2fc57f504c218e63b57685290dfd8553465629eb38463468f6
+  summary: 有船的人强调没有空船。
+  quote: 空的，我一条也没有
+  events: []
+- chapter: 7
+  sha256: f5d066981cac481a8c2c88f2e2ac0bb0944a84e97625afb40b07551538a3a7f3
+  summary: 有人约对方明天同桌吃面。
+  quote: 明儿吃面你跟我坐
+  events: []
+- chapter: 8
+  sha256: 960068192273836540d3d316663e34c0a9ea141d05939168fe3b561f15e5bc5b
+  summary: 母亲教人先给客人端碗。
+  quote: 别人来了先端碗
+  events: []
+- chapter: 9
+  sha256: 4f670245487aebaf4ba0057ba35e4597fbb9be117e8559092f1d4cdc27c9cb37
+  summary: 季杼脚边漂来一只腹中塞了半尾青虾的纸鱼。
+  quote: 腹中塞了半尾青虾的纸鳜鱼
+  events: []
+- chapter: 10
+  sha256: d0a97ece6aeeeaa2cb482207b4bb049b96e83827671c3bb630664abe6f02d387
+  summary: 米行回头看见狗嘴上扎着虾须。
+  quote: 虾须牢牢扎在狗的上嘴唇
+  events: []
+- chapter: 11
+  sha256: ce627c103428c3eba65458cce6f3ce7543fc6c09dcc46f5997ca74804ec16c01
+  summary: 纪沿翻过木槌敲在掌心。
+  quote: 纪沿翻过木槌
+  events: []
+- chapter: 12
+  sha256: 6aedfbae848bff6e8ae759deb934c38925e0b1971c7a165954af71f9f1fee371
+  summary: 红拓的空白尚未补上，季杼收起了扁豆。
+  quote: 先把豆子收了起来
+  events:
+  - kind: resource
+    id: 孔豆
+    quote: 签保时禄娘塞给她的扁豆
+- chapter: 13
+  sha256: 2e4b52cd60fcd64af5179aad70ceaa62ca814d8d710e313863fbaec2ac8f9367
+  summary: 女人要求自己的名字也被念出来。
+  quote: 我的也得有一声
+  events: []
+- chapter: 14
+  sha256: aad409bccb6c0d04a200c4f96eb6ab9dabb90d773b20a0801c1c489a94041e1b
+  summary: 孩子来叫季杼去看脚会门口的人群。
+  quote: 脚会门口那一大拨人
+  events: []
+- chapter: 15
+  sha256: d53546b421106fdce8adf130cebf4f1016c9a5d1d1a616990401ab722977fe10
+  summary: 两个人约好明早再来。
+  quote: 明早你再来，我也来
+  events: []
+- chapter: 16
+  sha256: 133e1554f95151e68e4bf882dafe22c9243c32147d218a5f16c330786dee4f17
+  summary: 冬仓舀出的半篓米牵动明天的饭。
+  quote: 冬仓舀出去那半篓米
+  events: []
+- chapter: 17
+  sha256: 86bd838b678572e7effc26b7f3d48875f82113ae304f9243e6c548df3b30648e
+  summary: 阿礁问对方是来借肩膀还是租房。
+  quote: 还是正经想租房
+  events: []
+- chapter: 18
+  sha256: e0c4163332d57a788317f726fbcc94f875456346ce67a79a4b58566764cacb55
+  summary: 一位女人从稻草下取出残书。
+  quote: 缺去三角的一本旧书
+  events: []
+- chapter: 19
+  sha256: ffd04c0881f746f3d474eaddbfca8de4c4dc3201df0a44426c5e72fbbf4aae1d
+  summary: 季杼把手移开，想先听当事人要哪一头。
+  quote: 我要去听一听他们要哪一头
+  events:
+  - kind: character
+    id: 季杼
+    quote: 我要去听一听他们要哪一头
+- chapter: 20
+  sha256: 19e83acef8a79ca7259f83bb429eaef515e4b7a09f8931a528a26d300171d686
+  summary: 鱼眼灯照亮半片记号。
+  quote: 方才没能看清楚的半片记号
+  events: []
+- chapter: 21
+  sha256: e023ca40b0238c6d7d98c5f602d488f89fcbc8144b6e58a71251435e001925c9
+  summary: 女人在印页上认出孩子肚兜上的菱花。
+  quote: 我家孩子包的肚兜上也有
+  events: []
+- chapter: 22
+  sha256: 6e3732ddcad78f8b5f9ce904eb7d2ed54d010b0aba576b9f8a9d946765592c0e
+  summary: 唐斐把季字的印换成墨迹。
+  quote: 他把季字的印换成墨迹
+  events: []
+- chapter: 23
+  sha256: cf25035cf477dadc9e2a7b3021091fdf3792a2848a5efac0e4a1a33874b68941
+  summary: 顾菱的名字暂放在待本人认一行之下。
+  quote: 顾菱两字套在
+  events: []
+- chapter: 24
+  sha256: 1a2187ac8d5f49e5c994543857544365a8440b2d240fdc66c9ce9fe40b4c1b58
+  summary: 小姑娘只求先睡一晚。
+  quote: 你们能不能在我不是谁家的时候
+  events:
+  - kind: voice
+    id: 小姑娘
+    quote: 你们能不能在我不是谁家的时候
+- chapter: 25
+  sha256: f91cb772fe0a30417369694110b8d0c8ed18799cf4a8bd7f849f320c065c1a3d
+  summary: 何青接过剪子，剪得极慢。
+  quote: 何青剪得极慢
+  events: []
+- chapter: 26
+  sha256: e585bf9ab589b8aaf9eb56b2026a56c1a03f428e831c7d3dedc1637e95759b08
+  summary: 灯灭前，有人说她已被写成另一个模样。
+  quote: 那儿已经有人把她写成另一个模样了
+  events: []
+- chapter: 27
+  sha256: 044823ffb776249b9577b3680f51e1df20d7e1e7c3d37709d451edbff5f794fa
+  summary: 花窠指向七码头量灯距的人。
+  quote: 谁量过灯距
+  events:
+  - kind: character
+    id: 花窠
+    quote: 谁量过灯距
+- chapter: 28
+  sha256: 05d6bc2bf1af28b26492120445236ce438f3fec39573155d02a1e5478d5bc5e0
+  summary: 仓门长坡排了两百来人。
+  quote: 长坡上足足站了两百来个人
+  events: []
+- chapter: 29
+  sha256: 1c8dbdc3945cd680ff79dbab84c2844c0eb323aea4ae081aa73c5e5c5efcb522
+  summary: 仇陆用刀柄角按圆圈，留话明日可问。
+  quote: 用柄角在刮处按一枚圆圈
+  events: []
+- chapter: 30
+  sha256: 3620fde0177ead4fec31235681adc019ec618d1ad0db2c818ab5f91e561717f1
+  summary: 季杼认得旧船上的三枚铁钉。
+  quote: 她蹲下去看那三枚铁钉
+  events: []
+- chapter: 31
+  sha256: bc73e2a186237853ff97b8012a030540b9b4187285357e3bd4cf3eb1ea29520d
+  summary: 用来定潮高的记号随水漂走。
+  quote: 原本给第一潮定高的记号已生出腿
+  events: []
+- chapter: 32
+  sha256: 4e8c12b70fe82b3914c63d4b4c92372bedda97ca1448193501f79285aeb41701
+  summary: 芦梢深处有人只许脏了鞋的人进屋。
+  quote: 干净的别进我的屋
+  events: []
+- chapter: 33
+  sha256: 1248a2837f64fea0c3104f7678d42daae79767fff5cc9d059f71cfd7607f6b77
+  summary: 俞条提起仍未出来的人。
+  quote: 前头还有几人没从
+  events: []
+- chapter: 34
+  sha256: 5054f5685a2a0f951f4a2402214eba084b7ffbe63ef7b7f931a5585b04b02ebe
+  summary: 黑筒交到花窠手里。
+  quote: 他把黑筒放在花窠手中
+  events: []
+- chapter: 35
+  sha256: 5970a810d7ba574fdac81a011cde6a1aa7746f5ebb125ad18761ca2ed53e6f94
+  summary: 隔孔豆看去，两盏灯出现三个亮点。
+  quote: 两盏灯，三个点
+  events:
+  - kind: payoff
+    id: 孔豆
+    quote: 一只眼看过孔豆
+  - kind: learn
+    id: 两灯三点
+    quote: 两盏灯，三个点
+    actor: 季杼
+- chapter: 36
+  sha256: 47d1fcce27b62423d9d2db1f70c1e9de71eac09db674921bc3aef6132af9718c
+  summary: 季杼接下信，没有当场保证送到。
+  quote: 她把信接来，并没有立刻说一定送到
+  events:
+  - kind: plant
+    id: 送信
+    quote: 她把信接来，并没有立刻说一定送到
+- chapter: 37
+  sha256: 8713cc021412492279649b6d5cf2b661942830770c615e57ca26a8f99174f410
+  summary: 季杼暂不发回信号，先让席娘自己决定去留。
+  quote: 现在我不发‘回’
+  events:
+  - kind: payoff
+    id: 送信
+    quote: 接过后先亲了亲上面那个刻意拓过的指疤
+  - kind: relationship
+    id: 邱家姐妹
+    quote: 她说自家姓邱，姐妹俩，桐跟苔
+  - kind: world
+    id: 引桥
+    quote: 第二日辰末前需将引桥连板上紧
+  - kind: plant
+    id: 全到齐了
+    quote: 全到齐了。
+  - kind: question
+    id: 席娘去留
+    quote: 她若还没决定，就等她自己做主
+  - kind: character
+    id: 季杼
+    quote: 现在我不发‘回’

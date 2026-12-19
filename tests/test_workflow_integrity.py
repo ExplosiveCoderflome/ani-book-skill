@@ -63,6 +63,48 @@ class WorkflowIntegrityTests(unittest.TestCase):
         if review:
             self.step("chapter_review", "review.md", review, chapter=chapter)
 
+    def test_story_check_uses_the_accepted_revision(self) -> None:
+        self.prepare_prose()
+        self.step("continuity_update", "delta.md")
+        batch = json.loads(self.command("story-check"))["next_batch"]
+        self.assertTrue(batch[0]["path"].endswith("draft-humanized.md"))
+        note = {"chapter": 1, "sha256": batch[0]["sha256"], "summary": "首章",
+                "quote": "场景原版本", "events": [{"kind": "voice", "id": "林", "quote": "场景原版本"}]}
+        path = self.root / "note.yaml"
+        path.write_text(yaml.safe_dump([note]), encoding="utf-8")
+        result = json.loads(self.command("story-check", "--record", str(path), "--strict"))
+        self.assertEqual(1, result["coverage"]["with_events"])
+        (self.workspace / batch[0]["path"]).write_text("手改", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.command("story-check")
+
+    def test_story_check_distinguishes_disclosures_from_same_scene_order(self) -> None:
+        for n in (1, 2):
+            self.prepare_prose(chapter=n)
+            self.step("continuity_update", "delta.md", chapter=n)
+        folder = self.workspace / "continuity"
+        (folder / "fact-ledger.md").write_text(
+            "| ID | 章节 | 已证事实 |\n|---|---|---|\n| F1 | 1 | 钥匙 |\n", encoding="utf-8")
+        timeline = folder / "disclosures.yaml"
+        timeline.write_text("F1: {Lin: 2}", encoding="utf-8")
+        chapters = json.loads(self.command("story-check"))["next_batch"]
+        path = self.root / "read.yaml"
+        notes = [{"chapter": row["chapter"], "sha256": row["sha256"], "summary": "门",
+                  "quote": "场景原版本", "events": [{"kind": "act_on", "id": "F1", "actor": "Lin", "quote": "场景原版本"}]}
+                 for row in chapters]
+        path.write_text(yaml.safe_dump(notes), encoding="utf-8")
+        result = json.loads(self.command("story-check", "--record", str(path), "--impact", "Lin"))
+        self.assertEqual(3, len(result["impact"]))
+        self.assertEqual(1, result["findings"][0]["at"]["chapter"])
+        self.assertEqual(2, result["missing_evidence"][0]["at"]["chapter"])
+        cut = json.loads(self.command("story-check", "--through", "1", "--impact", "Lin"))
+        self.assertEqual(1, len(cut["impact"]))
+        self.assertEqual([], cut["findings"])
+        timeline.write_text("F1: {Lin: 1}", encoding="utf-8")
+        updated = json.loads(self.command("story-check"))
+        self.assertFalse(updated["findings"])
+        self.assertNotEqual(result["version"], updated["version"])
+
     def test_later_style_changes_preserve_stable_export_and_validation(self) -> None:
         self.prepare_prose()
         self.step("continuity_update", "delta.md")

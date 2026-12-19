@@ -1,6 +1,6 @@
 ---
 name: produce-long-form-novel
-description: Write, plan, import, resume, review and selectively revise English and Chinese long-form fiction (英文小说、开书、长篇小说、旧稿导入、逐条改稿、续写、拆书、修稿、同人、榜单分析). Use for a premise, a chapter, a serial or a complete book with verified TXT and optional EPUB export.
+description: Write, plan, import, resume, review and selectively revise English and Chinese long-form fiction (英文小说、开书、长篇小说、旧稿导入、剧情查错、改动影响分析、逐条改稿、续写、拆书、修稿、同人、榜单分析). Use for a premise, a chapter, a serial or a complete book with verified TXT and optional EPUB export.
 ---
 
 # Produce Long-Form Novel
@@ -43,6 +43,8 @@ Keep creative artifacts in Markdown and progress in YAML. In migrated continuity
 ## Route the Request
 
 Choose the requested milestone, then read only the guides for that task. For a bounded title, idea, style sample or audit, stay within the requested scope.
+
+For “接手这本书”, a continuation proposal, a plot audit or a change-impact question, use [reading notes and story checks](references/reading-and-checks.md). For an imported draft use `takeover` before asking new-book questions. Resume the next missing evidence batch. Give the author a candidate plan and unresolved decisions without granting review status. Run `story-check` on recorded events for the selected source and report coverage alongside findings.
 
 For an existing TXT/Markdown manuscript or selective edits, follow [author manuscripts](references/author-manuscripts.md). Preview splits or changes before writing. Keep originals and unreviewed candidates separate.
 

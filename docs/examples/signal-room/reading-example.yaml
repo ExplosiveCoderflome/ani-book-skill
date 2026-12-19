@@ -1,0 +1,36 @@
+- chapter: 1
+  sha256: 79907980176e854e14d82503d2118348150c4166b5b9a72673ba626b6438fc05
+  summary: Burial, fire, entry and bells.
+  quote: I buried Tom on Monday
+  events:
+  - kind: death
+    id: Tom
+    quote: I buried Tom on Monday
+  - kind: destroy
+    id: chart
+    quote: I burned the only paper chart
+  - kind: act_on
+    id: code
+    quote: I keyed in the new code
+    actor: narrator
+  - kind: payoff
+    id: bells
+    quote: Three answering bells
+- chapter: 2
+  sha256: a08885b375d2fc6f58f94aa29cdfeddadb2ccc3c982242a8c3a82a051bf5feb0
+  summary: The next morning and two firsts.
+  quote: Tom came in for breakfast
+  events:
+  - kind: appear
+    id: Tom
+    quote: Tom came in for breakfast
+  - kind: use
+    id: chart
+    quote: I unfolded the chart
+  - kind: learn
+    id: code
+    quote: For the first time, I knew the new code
+    actor: narrator
+  - kind: plant
+    id: bells
+    quote: its first set of answering bells

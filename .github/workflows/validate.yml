@@ -41,5 +41,9 @@ jobs:
           python scripts/sync_skill_mirror.py --help
       - name: Build portable Skill
         run: python scripts/sync_skill_mirror.py package . dist/produce-long-form-novel.zip
+      - name: Replay annotated Chinese and English manuscripts
+        run: |
+          python docs/examples/replay_takeover.py
+          python docs/examples/replay_takeover.py --english
       - name: Run tests
         run: python -m unittest discover -s tests -v

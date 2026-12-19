@@ -2,9 +2,9 @@
 
 # Ani Book Skill
 
-**Give it one sentence and write a complete novel in English or Chinese.**
+**Start with a premise or pick up a half-written novel in English or Chinese.**
 
-Book planning · Reference analysis · Original adaptation · Fanfic · Style and humanization · Serial fiction
+[Try four continuity checks](docs/examples/signal-room/README.md) · [Resume a Chinese serial](docs/examples/continuation.md) · [Install](#quick-start)
 
 [![Validate](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
@@ -20,11 +20,22 @@ Ani Book Skill is a **portable [Agent Skill](https://agentskills.io/specificatio
 
 **Your assistant writes and reviews. The Skill defines the workflow. Local tools verify state, versions and dependencies.** You can decide key settings yourself or delegate a defined scope to your assistant.
 
+## Can you spot all four problems?
+
+Tom was buried on Monday. He came in for breakfast on Tuesday. Read [Signal Room](docs/examples/signal-room/README.md), then replay its annotated chapters from the repository root with Python 3.10+ and PyYAML.
+
+```sh
+python docs/examples/replay_takeover.py --english
+```
+
+The demo checks supplied evidence for character, object, knowledge and plot order. It runs locally without a model. For your own draft, the assistant reads the chapters, records short quotations and separates possible contradictions from missing evidence. [See how the checks work](references/reading-and-checks.md).
+
 ## Working with an existing manuscript
 
 | Ask the assistant | What happens |
 | --- | --- |
 | “Preview my half-finished book before continuing.” | Check the chapter breaks in a UTF-8 TXT, Markdown file or chapter folder. Confirm the preview to create protected copies in a new workspace. Review each chapter before continuing. |
+| “Resume the last reading batch and propose the next chapter.” | Recover the missing chapters, cite the ending and open questions, then suggest a plan without changing the manuscript’s approval status. |
 | “What does Mae know at the start of chapter 15?” | Look up facts recorded by that point. Compare explicit disclosures to Mae with what the reader has seen. Missing evidence stays unknown. |
 | “Keep changes 2 and 4 only.” | Compare the drafts, select numbered edits and save a separate candidate. Recheck if either file changes. |
 | “Give me an ebook too.” | After whole-book review, `export-epub` generates a navigable EPUB from the same accepted chapters as the TXT. |
@@ -323,16 +334,10 @@ Chart research uses public metadata. Reference analysis uses authorized text and
 
 ## Latest update
 
-### 2026-12-19 · Workspace preview
+### 2026-12-19
 
-[English fiction](#writing-in-english) now supports word targets, a dedicated line edit and English TXT delivery.
-
-One package supports multiple installation layouts. Resuming a novel checks the previous chapter's approved prose, review and continuity delta. Shared assets use the library's current publishing grants. [Verification notes in Chinese](docs/qa/2026-12-19-portable-skill.md)
-
-### 2026-11-21
-
-- **Added**　Read the first 37 chapters of *书中末行* (82,171 Chinese characters of prose) and see a detector result for an excerpt. [Read the TXT](docs/examples/书中末行/书中末行-第1至37章.txt) · [View the screenshot](docs/examples/书中末行/AI检测截图.png)
-- **Improved**　Whole-book commissions can set a final chapter and a minimum Chinese character count from a one-sentence premise. Track accepted prose during drafting. The final check verifies each reviewed chapter and the total count before exporting the book.
-- **Fixed**　New payoff ledgers can be migrated directly. Midpoint and volume reviews now trace the consequences of character choices, earlier clues and when promised resources actually arrive.
+- **Added**　Resume reading an existing manuscript in batches, trace recorded events, select individual changes and export a verified book as TXT or EPUB.
+- **Improved**　[English fiction](#writing-in-english) supports word targets and a dedicated line edit. [Portable installations](#quick-start) check the previous accepted chapter during handoff.
+- **Fixed**　Rebuilding an earlier chapter no longer appends full ledgers containing later events.
 
 See the [changelog](docs/releases/release-notes.md) for the full history.

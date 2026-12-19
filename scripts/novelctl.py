@@ -24,6 +24,7 @@ import analysis_reference
 import book_completion
 import continuity_store
 import manuscript_tools
+import story_review
 import token_usage
 from manuscript_text import length_metric
 
@@ -1890,6 +1891,7 @@ def build_parser() -> argparse.ArgumentParser:
     manuscript.add_argument("--split", choices=("headings", "files"), default="headings")
     manuscript.add_argument("--confirm", help="commit exactly the previewed version to a new workspace")
     manuscript.set_defaults(handler=command_import)
+    story_review.register(commands)
 
     edits = commands.add_parser("edits", help="compare two drafts and optionally save selected changes separately")
     edits.add_argument("original", type=Path)
