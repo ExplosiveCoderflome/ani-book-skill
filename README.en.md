@@ -4,7 +4,7 @@
 
 **Start with a premise or pick up a half-written novel in English or Chinese.**
 
-[Try four continuity checks](docs/examples/signal-room/README.md) · [Resume a Chinese serial](docs/examples/continuation.md) · [Install](#quick-start)
+[Try four continuity checks](docs/examples/signal-room/README.md) · [Resume a Chinese serial](docs/examples/continuation.md) · [Download the latest release](https://github.com/ExplosiveCoderflome/ani-book-skill/releases/latest) · [Install](#quick-start)
 
 [![Validate](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
@@ -18,7 +18,7 @@
 
 Ani Book Skill is a **portable [Agent Skill](https://agentskills.io/specification) for long-form fiction in English and Chinese**. It organizes research, planning, prose, revision, and continuity into a resumable workflow, with artifacts stored in local Markdown / YAML files that you can read, edit, and back up.
 
-**Your assistant writes and reviews. The Skill defines the workflow. Local tools verify state, versions and dependencies.** You can decide key settings yourself or delegate a defined scope to your assistant.
+**Your assistant writes and reviews. The Skill defines the workflow. Local tools verify state, versions and dependencies.** You can decide key settings yourself or delegate a defined scope to your assistant. Originals stay untouched and story findings point back to chapters and source lines.
 
 ## Can you spot all four problems?
 
@@ -248,6 +248,8 @@ Series projects can also extract private assets from accepted work. `fork` keeps
 [Chapter production](references/chapter-production.md) · [Review and repair](references/quality-and-repair.md) · [Recovery](references/auto-director-and-recovery.md) · [Cross-book assets and canon](references/cross-book-asset-graph.md)
 
 ## Quick start
+
+For previews, give the assistant access to [SKILL.md](SKILL.md) and its references. You can also download the packaged Skill from the [latest Release](https://github.com/ExplosiveCoderflome/ani-book-skill/releases/latest).
 
 ### 1. Install in a writing project
 

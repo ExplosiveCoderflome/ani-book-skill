@@ -4,7 +4,7 @@
 
 **从一句设定开书，也能接手写到一半的中英文长篇。**
 
-[37 章旧稿接管演示](docs/examples/continuation.md) · [英文剧情查错演示](docs/examples/signal-room/README.md) · [安装与使用](#快速开始)
+[37 章旧稿接管演示](docs/examples/continuation.md) · [英文剧情查错演示](docs/examples/signal-room/README.md) · [下载最新安装包](https://github.com/ExplosiveCoderflome/ani-book-skill/releases/latest) · [安装与使用](#快速开始)
 
 [![Validate](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/ExplosiveCoderflome/ani-book-skill/actions/workflows/validate.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
@@ -18,7 +18,7 @@
 
 Ani Book Skill 是面向中英文长篇小说的 **通用 [Agent Skill](https://agentskills.io/specification)**。它把选题、拆书、规划、正文、修订和连续性维护组织成可恢复的工作流，产物保存在你能直接阅读、编辑和备份的本地 Markdown / YAML 文件中。
 
-**AI 助手负责理解与创作，Skill 规定流程，本地工具核对状态、版本和依赖。** 你可以逐项决定关键设置，也可以把指定范围交给 AI 助手推进。
+**AI 助手负责理解与创作，Skill 规定流程，本地工具核对状态、版本和依赖。** 你可以逐项决定关键设置，也可以把指定范围交给 AI 助手推进。原稿保持不变，剧情判断能追到章节和原文位置。
 
 ## 写到第 37 章，下一章从哪儿接？
 
@@ -250,6 +250,8 @@ flowchart TD
 [章节生产](references/chapter-production.md) · [审校与修复](references/quality-and-repair.md) · [恢复流程](references/auto-director-and-recovery.md) · [跨书资产与正史](references/cross-book-asset-graph.md)
 
 ## 快速开始
+
+只想试写时，可以让能读取文件的助手打开 [SKILL.md](SKILL.md) 并按需读取参考文档。也可以从[最新 Release](https://github.com/ExplosiveCoderflome/ani-book-skill/releases/latest)下载已打包的 Skill。
 
 ### 1. 安装到写作项目
 

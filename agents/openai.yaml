@@ -1,6 +1,6 @@
 interface:
-  display_name: "长篇小说生产"
-  short_description: "中英文长篇小说创作、逐章续写、修稿与全本 TXT 交付"
-  default_prompt: "使用 $produce-long-form-novel，根据我给的一句话设定创作一部完整长篇，其余细节由你决定，逐章写到完结并交付全本 TXT。"
+  display_name: "中英文长篇小说"
+  short_description: "中英文长篇创作、旧稿接管、剧情查错与版本化交付"
+  default_prompt: "使用 $produce-long-form-novel。先判断我是要从零开书、接手旧稿、检查剧情还是修订正文，再按原文证据推进并保留我的原稿。"
 policy:
   allow_implicit_invocation: true
